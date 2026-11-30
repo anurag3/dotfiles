@@ -3,7 +3,7 @@
     "editor.scrollBeyondLastLine": false,
     "editor.smoothScrolling": true,
     "editor.fontFamily": "Monaco, Menlo, 'Courier New', monospace",
-    "editor.fontSize": 14,
+    "editor.fontSize": 15,
     "files.watcherExclude": {
         "**/.ammonite": true,
         "**/.bloop/**": true,
