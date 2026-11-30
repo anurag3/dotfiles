@@ -1,11 +1,12 @@
-// Workspace spaces: stable colored avatars, worktrees under their checkout,
-// grouped by machine when more than one is known. After a space's name, the repo
+// Workspace spaces: stable colored avatars, grouped by custom group or by the
+// repo of the folder each was made in, and by machine when more than one is known. After a space's name, the repo
 // its first terminal is in now, only where unusual: branch, ahead/behind. Agent state lives in the agents list, not here. Click to
 // switch, right-click for its menu, drag to reorder.
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout } from "herdr";
+import { homeKey, prune, layoutRows, dropAllowed } from "./groups.js";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -66,6 +67,8 @@ export default class Spaces extends View {
     this.pressed = null;
     this.over = null;
     this.machines = [];
+    this.machinesKnown = false; // the first `machine ls` answered: a sleeping machine is listed
+    this.homeLast = {}; // homeKey() -> its last git info, kept while git is unsure
     this.reconnecting = JSON.parse(localStorage.getItem("machines.reconnecting") ?? "{}");
     for (const state of Object.values(this.reconnecting)) state.busy = false;
     this.folded = new Set(JSON.parse(localStorage.getItem("machines.folded") ?? "[]"));
@@ -93,6 +96,8 @@ export default class Spaces extends View {
     const at = {};
     for (const s of sp) at[s.id] = where(s, ps);
     const keys = new Set(Object.values(at).filter((k) => JSON.parse(k)[1]));
+    // Where each space was made: its repo picks its group.
+    for (const s of sp) if (s.folder) keys.add(homeKey(s));
     const due = new Set([...keys].filter((k) => !(k in this.git)));
     for (const [id, k] of Object.entries(at)) if (this.at[id] && this.at[id] !== k && keys.has(k)) due.add(k);
     this.at = at;
@@ -127,7 +132,7 @@ export default class Spaces extends View {
 
   refreshMachines(cx) {
     cx.spawn(async cx => {
-      try { const r = await hc(["machine", "ls", "--json"]); if (r.code === 0) this.machines = (JSON.parse(r.stdout).machines ?? []).filter((m) => !m.temporary); } catch {}
+      try { const r = await hc(["machine", "ls", "--json"]); if (r.code === 0) { this.machines = (JSON.parse(r.stdout).machines ?? []).filter((m) => !m.temporary); this.machinesKnown = true; } } catch {}
       cx.notify();
     });
   }
@@ -259,44 +264,44 @@ export default class Spaces extends View {
       && this.ordering.machines.every(name => machines().some(m => m.name === name && m.layout === "ready"));
   }
 
-  // Spaces in order, each worktree space moved under its main checkout's.
+  // Spaces in order, each group's spaces next to each other (see groups.js).
   ordered() {
     const sp = spaces(), ps = panes();
-    const ready = (w) => this.shown.has(w.id) || where(w, ps) in this.git || Date.now() - (this.born[w.id] ??= Date.now()) > 1500;
+    const ready = (w) => this.shown.has(w.id) || (where(w, ps) in this.git && (!w.folder || homeKey(w) in this.git)) || Date.now() - (this.born[w.id] ??= Date.now()) > 1500;
     for (const w of sp) if (!this.shown.has(w.id) && ready(w)) this.shown.add(w.id);
-    const list = sp.map((w, i) => ({ w, i, g: this.git[where(w, ps)] ?? null }));
-    const mains = new Set(list.filter((r) => r.g && !r.g.linked).map((r) => r.g.repo));
-    const nested = (r) => r.g?.linked && mains.has(r.g.repo);
-    const out = [];
-    const placed = new Set(); // repos whose worktrees are listed (under the first of its spaces)
-    for (const r of list) {
-      if (nested(r)) continue;
-      out.push({ ...r, tree: null });
-      if (!r.g || r.g.linked || placed.has(r.g.repo)) continue;
-      placed.add(r.g.repo);
-      const kids = list.filter((k) => nested(k) && k.g.repo === r.g.repo);
-      kids.forEach((k, n) => out.push({ ...k, tree: n === kids.length - 1 ? "└─" : "├─" }));
-    }
+    // A failed look (git unsure) keeps the space in its group instead of moving it out.
+    const home = (k) => {
+      if (this.git[k]) return (this.homeLast[k] = this.git[k]);
+      return this.unsure.has(k) ? this.homeLast[k] ?? null : null;
+    };
+    const list = sp.map((w, i) => ({ w, i, home: home(homeKey(w)), g: this.git[where(w, ps)] ?? null }));
+    this.rows = layoutRows(list, shared("space.groups"));
+    this.applyOrder(this.rows.map(r => r.w.id));
+    return this.rows.filter(r => this.shown.has(r.w.id));
+  }
+
+  // Moves spaces so Herdr's order is `target` (every space id, in order).
+  applyOrder(target) {
+    const sp = spaces();
+    const machineOf = new Map(sp.map(w => [w.id, w.machine ?? null]));
     // Simulate the batch so later indexes include earlier moves. An attempted
     // write can lose a sync conflict: allow the echo to settle before retrying.
     const order = sp.map(w => w.id);
-    const target = out.map(r => r.w.id);
     const key = JSON.stringify([order, target, machines()]);
     if (order.every((id, i) => id === target[i])) {
       this.ordering = null;
     } else if (this.ordering?.key !== key || this.orderingDue(Date.now())) {
       const moved = new Set();
       this.ordering = { key, at: Date.now(), machines: [] };
-      for (let i = 0; i < out.length; i++) {
-        const from = order.indexOf(out[i].w.id);
+      for (let i = 0; i < target.length; i++) {
+        const from = order.indexOf(target[i]);
         if (from === i) continue;
-        run("space.move", { id: out[i].w.id, index: i + 1 });
-        moved.add(out[i].w.machine ?? null);
+        run("space.move", { id: target[i], index: i + 1 });
+        moved.add(machineOf.get(target[i]));
         order.splice(i, 0, order.splice(from, 1)[0]);
       }
       this.ordering.machines = [...moved];
     }
-    return out.filter(r => this.shown.has(r.w.id));
   }
 
   // The rows, under a header per machine once one isn't this computer.
@@ -409,8 +414,10 @@ export default class Spaces extends View {
         this.over = w.id;
       })
       .on_mouse_move((_e, cx) => {
-        const source = spaces().find(s => s.id === this.pressed);
-        const over = source && (source.machine ?? null) === (w.machine ?? null) ? w.id : null;
+        // Only within the same group and machine: membership changes go through the menu.
+        const rows = this.rows ?? [];
+        const source = rows.find(r => r.w.id === this.pressed), self = rows.find(r => r.w.id === w.id);
+        const over = source && self && dropAllowed(source, self) ? w.id : null;
         if (this.pressed !== null && this.over !== over) {
           this.over = over;
           cx.notify();
@@ -471,6 +478,13 @@ export default class Spaces extends View {
       changed = true;
     }
     if (changed) setShared("space.colors", kept);
+    // Closed spaces leave their groups, but only once every machine lists its spaces.
+    const ms = machines();
+    const ready = new Set(ms.filter(m => m.layout === "ready").map(m => m.name));
+    if (sp.length && !ms.some(m => m.name === null)) ready.add(null);
+    const all = new Set([null, ...ms.map(m => m.name), ...this.machines.map(m => m.name), ...Object.keys(this.reconnecting), ...sp.map(s => s.machine ?? null)]);
+    const groups = this.machinesKnown && prune(shared("space.groups"), sp, ready, all);
+    if (groups) setShared("space.groups", groups);
     // Each space's most urgent agent: its title is the row's second line.
     this.lead = new Map();
     for (const a of agents()) if ((RANK[a.status] ?? 0) > (RANK[this.lead.get(a.space)?.status] ?? 0)) this.lead.set(a.space, a);
