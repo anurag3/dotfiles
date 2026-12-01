@@ -260,8 +260,11 @@ export default class Spaces extends View {
 
   // A popup is as tall as its items; height is only the most. `n` items of 31,
   // padding and a divider, or the name input at least.
-  menu(tab, id, n) {
-    openOverlay({ mod: "my-space-menu", kind: "popup", width: 200, height: Math.min(420, Math.max(100, 19 + 31 * n)), props: { tab, target: { id } } });
+  // Width fits the longest "Move to" label, at most 360.
+  menu(tab, id, n, more) {
+    const names = [...(shared("space.groups")?.groups ?? []).map(g => g.name), ...(more?.repos ?? []).map(r => r.name)];
+    const width = Math.min(360, Math.max(200, 90 + 7.5 * Math.max(0, ...names.map(s => `Move to ${s}`.length))));
+    openOverlay({ mod: "my-space-menu", kind: "popup", width, height: Math.min(420, Math.max(100, 19 + 31 * n)), props: { tab, target: { id }, ...more } });
   }
 
   // The dragged group's spaces on its machine, in order.
@@ -436,7 +439,7 @@ export default class Spaces extends View {
       const order = spaces().map(s => s.id);
       return order.indexOf(this.dragged(p)[0]) < order.indexOf(members[0]);
     };
-    return h_flex().relative().id(hid).h(26).flex_none().px(8).gap(7).items_center().rounded(7).text_size(11.5).text_color(t.muted)
+    return h_flex().relative().id(hid).h(26).flex_none().px(8).gap(7).items_center().rounded(7).text_size(13).text_color(t.muted)
       .cursor_pointer().hover(s => s.bg(t.hover))
       .when(self(this.pressed) && this.over !== null, el => el.opacity(0.5))
       .when(this.pressed !== null && this.over === hid, el => el.child(div().absolute().left(0).right(0).h(2).bg(t.accent)
@@ -485,16 +488,13 @@ export default class Spaces extends View {
     const color = colors[w.id] ?? "ansi6";
     const fill = color.startsWith("#") ? color : (MARK[color] ?? t[color]);
     const a = this.lead?.get(w.id);
-    const desc = a && !group ? clean(a.title) || a.program?.name : "";
-    // In a group, one line: the name, unless it only repeats the repo's.
-    const repo = group?.kind === "repo" ? group.name : g?.name;
-    const label = group && repo && w.name.toLowerCase() === repo.toLowerCase() ? clean(a?.title) || w.name : w.name;
+    const desc = a ? clean(a.title) || a.program?.name : "";
     return v_flex()
       .relative()
       .id(`space-${w.id}`)
       .px(8)
       .when(Boolean(group), (el) => el.pl(22))
-      .min_h(group ? 28 : 30)
+      .min_h(30)
       .when(Boolean(desc), (el) => el.py(5))
       .flex_none()
       .justify_center()
@@ -537,13 +537,19 @@ export default class Spaces extends View {
         } else if (from === w.id) run("space.select", { id: w.id });
         cx.notify();
       })
-      .on_mouse_down("right", () => this.menu("space", w.id, 7 + (shared("space.groups")?.groups?.length ?? 0)))
+      .on_mouse_down("right", () => {
+        // The other repo groups on its machine, as "Move to" targets.
+        const at = new Map((this.rows ?? []).filter(r => r.group?.kind === "repo" && r.group.key !== group?.key && (r.w.machine ?? null) === (w.machine ?? null))
+          .map(r => [r.group.key, { key: r.group.key, name: r.group.name }]));
+        const repos = [...at.values()];
+        this.menu("space", w.id, 7 + (shared("space.groups")?.groups?.length ?? 0) + repos.length, { repos, grouped: Boolean(group) });
+      })
       .child(
         h_flex()
           .gap(9)
           .items_center()
           .child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child([...w.name][0]?.toUpperCase() ?? "?"))
-          .child(div().min_w(0).when(Boolean(group), el => el.truncate()).when(!group, el => el.whitespace_normal()).text_color(t.foreground).child(label))
+          .child(div().min_w(0).whitespace_normal().text_color(t.foreground).child(w.name))
           .child(g ? this.gitTail(g, w.name, t, group) : div().flex_1()),
       )
       .when(Boolean(desc), (el) => el.child(div().pl(27).min_w(0).whitespace_normal().text_size(11.5).text_color(t.dim).child(desc)));

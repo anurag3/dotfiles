@@ -25,10 +25,11 @@ test("moveTo sets the member", () => {
   assert.equal(moveTo(undefined, "s1", "b").members.s1, "b");
 });
 
-test("removeFrom drops the member", () => {
+test("removeFrom marks the space ungrouped", () => {
   const d = removeFrom(base(), "s1");
-  assert.equal("s1" in d.members, false);
+  assert.equal(d.members.s1, "none");
   assert.equal(d.members.s2, "a");
+  assert.equal(removeFrom(undefined, "s4").members.s4, "none");
 });
 
 test("renameGroup renames by id and trims", () => {

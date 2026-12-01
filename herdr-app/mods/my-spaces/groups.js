@@ -31,13 +31,19 @@ function header(key, kind, id, name, items) {
 }
 
 // One machine's rows in target order: a group sits at its first space's spot,
-// a repo group lists main checkouts before worktrees.
+// a repo group lists main checkouts before worktrees. A member value is a custom
+// group id, "none" (no group), or "repo:<repo>" (that repo's group, not its own).
 function arrange(items, { groups, members }) {
   const names = new Map(groups.map((g) => [g.id, g.name]));
   const keyOf = (r) => (names.has(members[r.w.id]) ? `custom:${members[r.w.id]}` : null);
+  const repoOf = (r) => {
+    const m = members[r.w.id];
+    if (m === "none" || keyOf(r)) return null;
+    return m?.startsWith("repo:") ? m.slice(5) : r.home?.repo ?? null;
+  };
   const repos = new Map();
-  for (const r of items) if (!keyOf(r) && r.home?.repo) repos.set(r.home.repo, (repos.get(r.home.repo) ?? 0) + 1);
-  const gkey = (r) => keyOf(r) ?? (repos.get(r.home?.repo) > 1 ? `repo:${r.home.repo}` : null);
+  for (const r of items) if (repoOf(r)) repos.set(repoOf(r), (repos.get(repoOf(r)) ?? 0) + 1);
+  const gkey = (r) => keyOf(r) ?? (repos.get(repoOf(r)) > 1 ? `repo:${repoOf(r)}` : null);
   const out = [], done = new Set();
   for (const r of items) {
     const key = gkey(r);
@@ -46,9 +52,11 @@ function arrange(items, { groups, members }) {
     done.add(key);
     let mem = items.filter((m) => gkey(m) === key);
     const custom = key.startsWith("custom:");
-    if (!custom) mem = [...mem.filter((m) => !m.home.linked), ...mem.filter((m) => m.home.linked)];
+    if (!custom) mem = [...mem.filter((m) => !m.home?.linked), ...mem.filter((m) => m.home?.linked)];
     const id = custom ? key.slice(7) : undefined;
-    const head = header(key, custom ? "custom" : "repo", id, custom ? names.get(id) : mem[0].home.name, mem);
+    // A moved-in space has another home: name the group from one that lives there.
+    const name = custom ? names.get(id) : (mem.find((m) => m.home?.repo === key.slice(5)) ?? mem[0]).home?.name;
+    const head = header(key, custom ? "custom" : "repo", id, name, mem);
     mem.forEach((m, n) => out.push({ w: m.w, i: m.i, g: m.g, group: { ...head, first: n === 0, last: n === mem.length - 1 } }));
   }
   return out;

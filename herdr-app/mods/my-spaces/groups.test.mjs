@@ -47,6 +47,33 @@ test("missing group means ungrouped", () => {
   assert.equal(rows[0].group, null);
 });
 
+test('"none" takes a space out of its repo group', () => {
+  const h = git("A");
+  const rows = layoutRows([item("a", 0, h), item("b", 1, h), item("c", 2, h)], { groups: [], members: { b: "none" } });
+  assert.equal(rows.find((r) => r.w.id === "b").group, null);
+  assert.ok(rows.filter((r) => r.w.id !== "b").every((r) => r.group.key === "repo:A"));
+});
+
+test('"none" on one of two dissolves the repo group', () => {
+  const h = git("A");
+  const rows = layoutRows([item("a", 0, h), item("b", 1, h)], { groups: [], members: { a: "none" } });
+  assert.ok(rows.every((r) => r.group === null));
+});
+
+test('"repo:" moves a space into another repo group', () => {
+  const data = { groups: [], members: { a: "repo:B" } };
+  const rows = layoutRows([item("a", 0, git("A", { name: "alpha" })), item("x", 1, git("A")), item("b", 2, git("B"))], data);
+  assert.deepEqual(ids(rows), ["a", "b", "x"]);
+  assert.ok(rows.slice(0, 2).every((r) => r.group.key === "repo:B" && r.group.name === "B"));
+  assert.equal(rows[2].group, null);
+});
+
+test('"repo:" works for a space without a home', () => {
+  const data = { groups: [], members: { a: "repo:B" } };
+  const rows = layoutRows([item("a", 0, null), item("b", 1, git("B"))], data);
+  assert.ok(rows.every((r) => r.group.key === "repo:B" && r.group.name === "B"));
+});
+
 test("space without folder is ungrouped", () => {
   const rows = layoutRows([{ w: { id: "a", machine: null }, i: 0, home: null, g: null }, item("b", 1, git("A"))], undefined);
   assert.equal(rows[0].group, null);
@@ -114,6 +141,12 @@ test("prune removes empty groups", () => {
   const out = prune(data(), [{ id: "a" }, { id: "b" }], all, all);
   assert.deepEqual(out.groups, [{ id: "g1", name: "W" }]);
   assert.deepEqual(out.members, { a: "g1", b: "g1" });
+});
+
+test("prune keeps sentinel members of open spaces only", () => {
+  const d = { groups: [{ id: "g1", name: "W" }], members: { a: "g1", b: "none", c: "repo:R", x: "none", y: "repo:R" } };
+  const out = prune(d, [{ id: "b" }, { id: "c" }], all, all);
+  assert.deepEqual(out, { groups: [], members: { b: "none", c: "repo:R" } });
 });
 
 test("prune does nothing before any machine is ready", () => {

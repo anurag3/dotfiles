@@ -13,11 +13,8 @@ export const moveTo = (data, spaceId, groupId) => {
   return { ...d, members: { ...d.members, [spaceId]: groupId } };
 };
 
-export function removeFrom(data, spaceId) {
-  const d = norm(data);
-  const { [spaceId]: _, ...members } = d.members;
-  return { ...d, members };
-}
+// "none" also keeps the space out of its repo's automatic group.
+export const removeFrom = (data, spaceId) => moveTo(data, spaceId, "none");
 
 export function renameGroup(data, groupId, name) {
   name = name.trim();

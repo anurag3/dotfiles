@@ -1,5 +1,7 @@
 // Menu for a space row or a custom group header (opened by my-spaces).
-// props { tab: "space" | "group", target: { id } }. ↑/↓ move, Enter runs, Esc closes.
+// props { tab: "space" | "group", target: { id }, repos: [{ key, name }], grouped }:
+// for a space, the other repo groups on its machine and whether it is in a group.
+// ↑/↓ move, Enter runs, Esc closes.
 // An item is [label, icon, action, mark]. Group edits write "space.groups".
 
 import { View, div, svg } from "gpui-kit";
@@ -70,8 +72,9 @@ export default class SpaceMenu extends View {
       ...(this.git ? [["New worktree", "git-branch", wt(id, "new")], ["Open worktree", "git-branch", wt(id, "open")]] : []),
       ...(this.git === "linked" ? [["Remove worktree", "git-branch", wt(id, "remove")]] : []),
       ...data.groups.map((g) => [`Move to ${g.name}`, "square", g.id === cur ? null : () => save(moveTo, id, g.id), { current: g.id === cur }]),
+      ...(p.repos ?? []).map((r) => [`Move to ${r.name}`, "git-branch", () => save(moveTo, id, r.key)]),
       ["New group…", "plus", () => this.open("new"), { edit: true }],
-      ...(cur ? [["Remove from group", "x", () => save(removeFrom, id)]] : []),
+      ...(p.grouped ? [["Remove from group", "x", () => save(removeFrom, id)]] : []),
       ["Close", "x", () => run("space.close", { id }), { cmd: ["space.close", { id }] }],
     ];
   }
@@ -153,7 +156,7 @@ export default class SpaceMenu extends View {
               .hover((s) => s.bg(t.hover))
               .on_click((_e, cx) => this.choose(i, cx))
               .child(svg(`mods/workspace-chrome/${it[1]}.svg`).size(14).flex_none().text_color(t.muted))
-              .child(div().flex_1().child(it[0]))
+              .child(div().flex_1().min_w(0).truncate().child(it[0]))
               .child(div().text_size(11).text_color(t.dim).child(it[3]?.current ? "current" : it[3]?.cmd ? shortcut(...it[3].cmd) : ""))),
         ),
       );
