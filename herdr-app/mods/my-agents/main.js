@@ -1,9 +1,11 @@
 // Agents in grouped or priority views; parents take their most urgent sub-agent's place.
-// A viewed done agent stays in Done until left.
+// A viewed done agent stays in Done until left. Priority shows at most 3 Done and
+// Working agents (the rest behind "+N more"), Idle starts folded, and the pane resizes to fit.
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout } from "herdr";
+import { cap, paneHeight } from "./view.js";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -77,7 +79,10 @@ function icon(p, size, color) {
 export default class Agents extends View {
   init(_props, cx) {
     if (props()?.sortMenu) return;
-    this.folded = new Set();
+    // Idle starts folded; showAll lifts the Done/Working cap; sized is the last height asked of the pane.
+    this.folded = new Set(["sec-1"]);
+    this.showAll = false;
+    this.sized = null;
     // Each agent's last state and when it changed (ms), kept across restarts.
     this.changed = JSON.parse(localStorage.getItem("changed") ?? "{}");
     this.pendingPins = JSON.parse(localStorage.getItem("pins") ?? "[]");
@@ -248,10 +253,14 @@ export default class Agents extends View {
     list = [...pinned, ...rest];
     setAgentOrder(list.map((a) => a.address));
 
+    // Counts for the pane height estimate.
+    const size = { headers: 0, rows: 0, fullRows: 0, subs: 0, overflow: 0 };
     const withKids = (a, i) => {
       const subs = collapsed ? [] : this.tree(all, a.address);
       const r = row(a, i, subs);
+      size[byPriority || a.pinned ? "fullRows" : "rows"]++;
       if (this.folded.has(a.address)) return [r];
+      size.subs += subs.length;
       return [r, ...subs.map((s) => this.subRow(t, s, shown, byPriority))];
     };
 
@@ -380,7 +389,7 @@ export default class Agents extends View {
 
     // Groups in list order: spaces (grouped) or priority sections. Agents of a
     // space are next to each other in agents(), so neighbours make a group.
-    const groups = pinned.length ? [{ id: "pinned", label: "Pinned", status: null, members: pinned }] : [];
+    let groups = pinned.length ? [{ id: "pinned", label: "Pinned", status: null, members: pinned }] : [];
     for (const a of rest) {
       const r = rankOf(a) || RANK.idle;
       const id = byPriority ? `sec-${r}` : `sp-${a.space}`;
@@ -388,8 +397,30 @@ export default class Agents extends View {
       else groups.push({ id, label: byPriority ? SECTION[r] : a.space_name || "", status: byPriority ? SECTION_STATUS[r] : null, members: [a] });
     }
 
+    let hidden = 0;
+    if (byPriority && !collapsed) ({ groups, hidden } = cap(groups, 3, this.showAll));
+    const lastCapped = groups.findLast((g) => g.id === "sec-3" || g.id === "sec-2")?.id;
+
+    // The row after the last Done/Working agent: the hidden count, or back to the cap.
+    const overflow = () => h_flex()
+      .id("ag-more")
+      .h(26)
+      .px(8)
+      .flex_none()
+      .items_center()
+      .text_size(11.5)
+      .text_color(t.dim)
+      .cursor_pointer()
+      .hover((s) => s.text_color(t.foreground))
+      .on_click((_e, cx) => {
+        this.showAll = !this.showAll;
+        cx.notify();
+      })
+      .child(this.showAll ? "Show less" : `+${hidden} more`);
+
     // A group's header; it folds the group. Folded, it says how many and the most urgent state.
     const header = (g) => {
+      size.headers++;
       const open = !this.folded.has(g.id);
       const top = g.members.reduce((m, a) => ((RANK[a.status] ?? 0) > (RANK[m] ?? 0) ? a.status : m), null);
       return h_flex()
@@ -409,7 +440,7 @@ export default class Agents extends View {
           cx.notify();
         })
         .child(div().truncate().text_color(t[g.status] ?? t.dim).child(g.label))
-        .when(byPriority || !open, (el) => el.child(div().text_color(t.dim).child(String(g.members.length))))
+        .when(byPriority || !open, (el) => el.child(div().text_color(t.dim).child(String(g.total ?? g.members.length))))
         .child(div().flex_1())
         .when(!open, (el) => el
           .when(!byPriority && top && top !== "idle", (el) => el.child(this.status(t, { status: top }, true)))
@@ -417,7 +448,20 @@ export default class Agents extends View {
     };
     const rows = collapsed
       ? list.flatMap(withKids)
-      : groups.flatMap((g) => [header(g), ...(this.folded.has(g.id) ? [] : g.members.flatMap(withKids))]);
+      : groups.flatMap((g) => [
+          header(g),
+          ...(this.folded.has(g.id) ? [] : g.members.flatMap(withKids)),
+          ...(g.id === lastCapped && hidden > 0 ? (size.overflow++, [overflow()]) : []),
+        ]);
+
+    // Ask for a height only when it changed, or render would loop.
+    if (!collapsed) {
+      const px = paneHeight({ ...size, empty: list.length === 0 });
+      if (px !== this.sized) {
+        this.sized = px;
+        run("layout.resize", { id: "agents", px });
+      }
+    }
 
     return v_flex()
       .size_full()
