@@ -139,7 +139,7 @@
     "claude-md-management@claude-plugins-official": true,
     "skill-creator@claude-plugins-official": false,
     "commit-commands@claude-plugins-official": false,
-    "superpowers@claude-plugins-official": true,
+    "superpowers@claude-plugins-official": false,
     "databricks@claude-plugins-official": true
   },
   "skillOverrides": {
@@ -357,6 +357,7 @@
   ],
   "outputStyle": "ad-concise",
   "spinnerTipsEnabled": true,
+  "advisorModel": "fable",
   "effortLevel": "high",
   "modelSettings": {
     "claude-opus-5-5": {
