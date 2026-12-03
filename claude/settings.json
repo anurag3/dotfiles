@@ -21,10 +21,6 @@
       "Edit(~/.claude/specs/**)",
       "Bash(defaults read *)"
     ],
-    "ask": [
-      "Bash(git push *)",
-      "Bash(gh pr create *)"
-    ],
     "deny": [
       "Bash(git push --force *)",
       "Bash(git push -f *)",
@@ -36,116 +32,19 @@
       "Bash(git worktree add *)",
       "EnterWorktree"
     ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(gh pr create *)"
+    ],
     "defaultMode": "auto",
     "additionalDirectories": [
       "~/.claude/plans/",
       "~/.claude/specs/"
     ]
   },
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/Users/anurag.desai/.claude/hooks/databricks-guard.py",
-            "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "/Users/anurag.desai/.claude/hooks/git-convention-guard.py",
-            "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "/Users/anurag.desai/.claude/hooks/git-safety-guard.py",
-            "timeout": 10
-          }
-        ]
-      },
-      {
-        "matcher": "Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/Users/anurag.desai/.claude/hooks/plan-file-location-guard.py",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/Users/anurag.desai/.claude/hooks/plan-open-in-vscode.py",
-            "timeout": 10,
-            "async": true
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/Users/anurag.desai/.claude/hooks/plan-flat-file-sweep.py",
-            "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "/Users/anurag.desai/.claude/hooks/docs-capture-nudge.py",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "SessionStart": [
-      {
-        "matcher": "startup|resume|fork",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash '/Users/anurag.desai/.claude/hooks/databricks-auth-check.sh'",
-            "timeout": 10
-          }
-        ]
-      },
-      {
-        "matcher": "^(startup|resume|clear|compact|fork)$",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash '/Users/anurag.desai/.claude/hooks/herdr-agent-state.sh' session",
-            "timeout": 10
-          }
-        ]
-      }
-    ]
-  },
-  "enableWorkflows": false,
-  "workflowKeywordTriggerEnabled": false,
-  "statusLine": {
-    "type": "command",
-    "command": "/Users/anurag.desai/.claude/statusline-command.sh",
-    "padding": 0,
-    "refreshInterval": 30
-  },
-  "enabledPlugins": {
-    "claude-md-management@claude-plugins-official": true,
-    "skill-creator@claude-plugins-official": false,
-    "commit-commands@claude-plugins-official": false,
-    "superpowers@claude-plugins-official": false,
-    "databricks@claude-plugins-official": true
-  },
   "skillOverrides": {
     "bundle-scaffold": "off"
   },
-  "extraKnownMarketplaces": {},
   "deniedMcpServers": [
     {
       "serverName": "claude.ai Atlassian MCP"
@@ -355,15 +254,117 @@
       "serverName": "claude.ai MCP APPS"
     }
   ],
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/anurag.desai/.claude/hooks/databricks-guard.py",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "/Users/anurag.desai/.claude/hooks/git-convention-guard.py",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "/Users/anurag.desai/.claude/hooks/git-safety-guard.py",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/anurag.desai/.claude/hooks/plan-file-location-guard.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/anurag.desai/.claude/hooks/plan-open-in-vscode.py",
+            "timeout": 10,
+            "async": true
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/anurag.desai/.claude/hooks/plan-flat-file-sweep.py",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "/Users/anurag.desai/.claude/hooks/docs-capture-nudge.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|fork",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash '/Users/anurag.desai/.claude/hooks/databricks-auth-check.sh'",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "^(startup|resume|clear|compact|fork)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash '/Users/anurag.desai/.claude/hooks/herdr-agent-state.sh' session",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "enableWorkflows": false,
+  "workflowKeywordTriggerEnabled": false,
+  "statusLine": {
+    "type": "command",
+    "command": "/Users/anurag.desai/.claude/statusline-command.sh",
+    "padding": 0,
+    "refreshInterval": 30
+  },
+  "enabledPlugins": {
+    "claude-md-management@claude-plugins-official": true,
+    "skill-creator@claude-plugins-official": false,
+    "commit-commands@claude-plugins-official": false,
+    "superpowers@claude-plugins-official": false,
+    "databricks@claude-plugins-official": true
+  },
+  "extraKnownMarketplaces": {},
   "outputStyle": "ad-concise",
   "spinnerTipsEnabled": true,
-  "advisorModel": "fable",
   "effortLevel": "high",
   "modelSettings": {
     "claude-opus-5-5": {
-      "effortLevel": "high"
+      "effortLevel": "high",
+      "autoCompactWindow": "auto"
     }
   },
+  "advisorModel": "fable",
   "pluginConfigs": {
     "agents-md@builtin": {
       "options": {
