@@ -33,7 +33,7 @@ declare -A SECTION_DESC=(
     [ghostty]="Ghostty config"
     [herdr]="herdr + herdr-app config"
     [cursor]="Cursor settings + extensions"
-    [editor]="Default editor (Cursor on work, VSCode on personal)"
+    [editor]="Default editor (VSCode, Cursor if VSCode is missing)"
     [bun]="Bun install"
     [sublime]="Sublime Text settings"
     [textreplace]="Text replacements"
@@ -798,17 +798,10 @@ fi
 }
 
 ###############################################################################
-# Default Editor (Cursor on work machines, VSCode on personal)               #
+# Default Editor (VSCode, Cursor if VSCode is missing)                       #
 ###############################################################################
 section_editor() {
-local primary_app fallback_app chosen_app bundle_id
-if [ "${MACHINE_TYPE:-}" = "work" ]; then
-    primary_app="Cursor"
-    fallback_app="Visual Studio Code"
-else
-    primary_app="Visual Studio Code"
-    fallback_app="Cursor"
-fi
+local primary_app="Visual Studio Code" fallback_app="Cursor" chosen_app bundle_id
 
 chosen_app="$primary_app"
 bundle_id=$(osascript -e "id of app \"$primary_app\"" 2>/dev/null)
