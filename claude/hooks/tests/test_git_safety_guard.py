@@ -38,7 +38,6 @@ ALWAYS_DENY = [
     "git reset --hard", "git -C . reset --hard HEAD~1", "env git reset --hard",
     "git clean -fd", "git -c x=y clean -xfd", "git clean --force",
     "git branch -D old", "git branch -d -f old", "git branch --delete --force old",
-    "git worktree add ../x", "git -C repo worktree add ../x",
     "bash -c 'git reset --hard'",
     "git reset --hard 'unclosed",
     'echo "$(git reset --hard)"', "eval git push -f", "nice -n 5 git clean -fd",
@@ -58,6 +57,7 @@ ASK = [
 ALWAYS_ALLOW = [
     "git status", "gh pr view 1", "gh pr list",
     "git reset HEAD~1", "git clean -n", "git branch -d merged", "git worktree list",
+    "git worktree add ../x", "git -C repo worktree add ../x",
     "echo 'git push --force'",
     "git status # reset --hard", "cd /tmp && git log",
     "find . -exec git add {} \\;",
@@ -71,7 +71,7 @@ IMPLEMENTER_DENY = [
     "git am p.patch", "git update-ref HEAD abc", "git tag v1", "git branch -f x HEAD",
     "git -c k=v commit -m x", "/usr/bin/git add .", "git --git-dir=.git add .",
     "echo x | xargs git reset --hard", "find . -exec git add {} \\;",
-    "git bisect start", "git branch feat/x", "git worktree remove ../x", "git submodule update",
+    "git bisect start", "git branch feat/x", "git worktree remove ../x", "git worktree add ../x", "git submodule update",
     "git filter-branch", "git config user.name x", "git sparse-checkout set x", "git notes add",
 ]
 IMPLEMENTER_ALLOW = [

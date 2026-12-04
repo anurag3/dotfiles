@@ -81,8 +81,6 @@ def destructive(sub, rest):
     if sub == "branch" and (short_flag(rest, "D") or (
             (short_flag(rest, "d") or "--delete" in rest) and (short_flag(rest, "f") or "--force" in rest))):
         return "force branch delete"
-    if sub == "worktree" and cmdparse.positionals(rest, set())[:1] == ["add"]:
-        return "worktree add (CLAUDE.md rule 7)"
     return None
 
 

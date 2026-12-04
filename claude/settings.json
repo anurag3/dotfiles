@@ -28,9 +28,7 @@
       "Bash(git clean -f *)",
       "Bash(git branch -D *)",
       "Bash(gh pr merge *)",
-      "Bash(gh repo delete *)",
-      "Bash(git worktree add *)",
-      "EnterWorktree"
+      "Bash(gh repo delete *)"
     ],
     "ask": [
       "Bash(gh pr create *)"

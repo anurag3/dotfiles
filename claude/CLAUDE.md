@@ -100,7 +100,7 @@ These paths are for local use only. Never put them in a commit message or PR bod
 
 ## 7. Worktree Policy
 
-**Never create a git worktree unless the user explicitly asks for one. Work in the current workspace and branch.** The deny list and `git-safety-guard.py` block worktrees.
+**Never create a git worktree unless the user explicitly asks for one. Work in the current workspace and branch.**
 
 ## 8. Simplified Technical English + ad-concise + ad-concise's ADHD structure rules for File Content
 

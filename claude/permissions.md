@@ -46,8 +46,6 @@ Claude cannot run these commands.
 | `Bash(git branch -D *)` | Forced removal of a branch |
 | `Bash(gh pr merge *)` | Pull request merge |
 | `Bash(gh repo delete *)` | Repository removal |
-| `Bash(git worktree add *)` | New git worktree (CLAUDE.md rule 7) |
-| `EnterWorktree` | The worktree tool (CLAUDE.md rule 7) |
 
 A deny rule matches the command text only. The `git-safety-guard.py` hook also blocks the forms that text matching misses, for example `git -C . reset --hard` and `git push origin +main`.
 
