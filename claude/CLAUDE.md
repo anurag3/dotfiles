@@ -166,3 +166,12 @@ The `ad-concise` output style (set in settings.json) shapes conversational repli
 - Do not write these notes to `docs/`. Twelve repos track `docs/` for team documentation.
 - Do not put `.docs/` paths or content in a commit message or PR body.
 - Rule 8 applies to these files.
+
+## 16. Shell Working Directory
+
+**In Bash, do not `cd` into a subfolder. Do not start a command with `cd` to the current folder.** In the main session, a `cd` stays in effect for the next command. Each later command then needs a `cd` back to the repo root.
+
+- Give paths from the repo root, for example `grep -n x models/silver/a.sql`.
+- To run git in a different folder, use `git -C <path>`.
+- If a tool must run in a subfolder, use its directory flag, for example `make -C sub` or `uv --directory sub`. If it has no flag, use a subshell: `(cd sub && make)`.
+- If the shell is not at the repo root, run `cd <repo root>` as a separate command. Then do not add `cd` to the next commands.
