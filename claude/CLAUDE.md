@@ -102,6 +102,8 @@ These paths are for local use only. Never put them in a commit message or PR bod
 
 **Never create a git worktree unless the user explicitly asks for one. Work in the current workspace and branch.**
 
+When the user asks for a worktree, start it with `claude -w <name>` or the `EnterWorktree` tool. Use `git worktree add` only to check out an existing branch or to put the worktree outside the repo.
+
 ## 8. Simplified Technical English + ad-concise + ad-concise's ADHD structure rules for File Content
 
 **Before you write technical documentation, a README, a procedure, a code comment block, or an error/UI string, invoke the `simplified-technical-english` skill first. Do not rely on description-matching to trigger it.** This applies to file content authored for a human reader. Conversational replies follow the ad-concise output style.
