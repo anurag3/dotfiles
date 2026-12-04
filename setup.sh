@@ -641,6 +641,7 @@ ln -sf "$DOTFILES_DIR/home/.p10k.zsh"  "$HOME/.p10k.zsh"
 
 mkdir -p "$HOME/.local/bin"
 ln -sf "$DOTFILES_DIR/home/.local/bin/claude-workspace" "$HOME/.local/bin/claude-workspace"
+ln -sf "$DOTFILES_DIR/home/.local/bin/git-worktree-link-notes" "$HOME/.local/bin/git-worktree-link-notes"
 }
 
 ###############################################################################

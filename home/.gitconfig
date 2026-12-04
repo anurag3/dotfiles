@@ -15,3 +15,6 @@
 [pull]
 	autostash = true
 	rebase = true
+[hook "worktree-link-notes"]
+	event = post-checkout
+	command = $HOME/.local/bin/git-worktree-link-notes

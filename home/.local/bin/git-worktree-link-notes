@@ -1,0 +1,15 @@
+#!/bin/sh
+# git-worktree-link-notes: post-checkout hook, set in ~/.gitconfig.
+# In a new worktree, link .docs and CLAUDE.local.md to the copies in the main worktree.
+# git worktree add gives the null ref as the previous HEAD ($1).
+
+case "$1" in *[!0]*|'') exit 0 ;; esac
+top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+main=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
+[ -n "$main" ] && [ "$main" != "$top" ] || exit 0
+for f in .docs CLAUDE.local.md; do
+    if [ -e "$main/$f" ] && [ ! -e "$top/$f" ] && [ ! -L "$top/$f" ]; then
+        ln -s "$main/$f" "$top/$f"
+    fi
+done
+exit 0
