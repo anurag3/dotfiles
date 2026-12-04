@@ -5,16 +5,25 @@ The deny rules in settings.json match command text only. They miss forms such
 as `git -C . reset --hard` and `git push origin +main`. This hook parses each
 simple command and checks the git subcommand.
 
-The ask rules in settings.json also match command text only. This hook asks
-the user before every other form of `git push`, `gh pr create`, and
-`gh pr new`. A deny for one simple command has priority over an ask.
+The hook asks the user before every form of `gh pr create` and `gh pr new`.
+It also asks before the first `git commit` and the first `git push` in each
+session. A deny for one simple command has priority over an ask.
+
+A PreToolUse hook cannot see the answer of the user. With --record, the hook
+runs as a PostToolUse hook. A PostToolUse hook runs only after the user
+approves the command. The hook then records each `commit` and `push` in the
+session store of `approvals.py`, as the keys `git:commit` and `git:push`.
+Each later `git commit` or `git push` of that kind gets an allow. The allow
+occurs only when each simple command in the line is a direct `git` call. The
+allow skips the auto-mode prompt.
 
 With --implementer, it allows only read-only git commands. Parallel
 implementers share one working tree, and the controller commits after each
 wave.
 
-Fail policy: on bad input, deny in --implementer mode and allow otherwise. On
-a parse error, deny if the command contains "git".
+Fail policy: on bad input, deny in --implementer mode and allow otherwise.
+With --record, record nothing. On a parse error, deny if the command contains
+"git".
 """
 import json
 import os
@@ -22,6 +31,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import approvals  # noqa: E402
 import cmdparse  # noqa: E402
 
 PUSH_VALUE_FLAGS = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
@@ -35,6 +45,7 @@ BRANCH_LIST_OPTS = {"-l", "--list", "-a", "-r", "-v", "-vv", "--contains", "--me
                     "--show-current"}
 BRANCH_WRITE_OPTS = {"-f", "--force", "-m", "-M", "--move", "-d", "-D", "--delete", "-c", "-C", "--copy"}
 CONFIG_READ_OPTS = {"--get", "--get-all", "--list", "-l", "--get-regexp"}
+APPROVABLE = {"commit", "push"}
 FIND_EXEC_FLAGS = {"-exec", "-execdir", "-ok", "-okdir"}
 IMPLEMENTER_MESSAGE = ("Blocked: implementers must not change git state. The controller commits after the wave. "
                        "Report your changes instead.")
@@ -111,10 +122,27 @@ def git_args(argv):
     return None
 
 
+def record(data):
+    kinds = set()
+    for _, argv, _ in cmdparse.simple_commands(data["tool_input"]["command"]):
+        args = git_args(argv)
+        sub = cmdparse.split_git(args)[1] if args is not None else None
+        if sub in APPROVABLE:
+            kinds.add(f"git:{sub}")
+    approvals.add(data, kinds)
+
+
 def main():
+    if "--record" in sys.argv[1:]:
+        try:
+            record(json.load(sys.stdin))
+        except Exception:
+            pass
+        return
     implementer = "--implementer" in sys.argv[1:]
     try:
-        command = json.load(sys.stdin)["tool_input"]["command"]
+        data = json.load(sys.stdin)
+        command = data["tool_input"]["command"]
         if not isinstance(command, str):
             raise TypeError("command is not a string")
     except Exception:
@@ -128,7 +156,11 @@ def main():
             deny("[BLOCKED] git-safety-guard could not parse this command. Fix the quoting.")
         return
     ask_reason = None
+    approved = approvals.approved(data)
+    found = False
+    all_direct = True
     for _, argv, _ in parsed:
+        all_direct = all_direct and argv[0] == "git"
         if argv[0] == "gh" and cmdparse.split_gh(argv[1:])[:2] in (["pr", "create"], ["pr", "new"]):
             ask_reason = ask_reason or "gh pr create needs user confirmation (settings ask rule)."
         args = git_args(argv)
@@ -143,11 +175,16 @@ def main():
             deny(f"[BLOCKED] git {reason} discards work or rewrites history. Ask the user to run it with `!`.")
         if implementer and not implementer_allowed(sub, rest):
             deny(IMPLEMENTER_MESSAGE)
-        if sub == "push":
-            ask_reason = ask_reason or "git push needs user confirmation (settings ask rule)."
+        if sub in APPROVABLE:
+            found = True
+            if f"git:{sub}" not in approved:
+                ask_reason = ask_reason or f"git {sub} needs user confirmation the first time in each session."
     # A later simple command can still deny, so the ask comes only after the full scan.
     if ask_reason:
         decide("ask", ask_reason)
+    # An allow also skips the prompt for each other command in the line, so allow only direct git calls.
+    if found and all_direct:
+        decide("allow", "The user approved this kind of git command earlier in this session.")
 
 
 if __name__ == "__main__":
