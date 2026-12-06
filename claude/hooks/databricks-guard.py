@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""PreToolUse guard for Bash: enforces global CLAUDE.md rules 9 (Databricks
-Command Confirmation) and 10 (Sample Before Querying Databricks Tables).
+"""PreToolUse guard for Bash: enforces global CLAUDE.md rule 9 (Databricks
+Command Confirmation).
 
 Checks each simple command after wrappers (`env`, `nice`, `timeout`,
 `bash -c`, `eval`, `$(...)`, absolute path). The hook gives a
@@ -14,11 +14,22 @@ searches the command text for `hginsights-prod`, `--profile PROD`,
 or `find -exec`. The hook reads only the command text.
 It does not see a script file that selects PROD.
 
-Asks the first time in each session for each profile or dbt target:
-  - `databricks experimental aitools tools query` with bounded SQL, and
-    `databricks genie ask`. Key: `databricks:query:<profile>`. The profile
-    comes from `-p` or `--profile`, else from a `DATABRICKS_CONFIG_PROFILE`
-    assignment, else it is `<none>`.
+Allows these read-only commands with no prompt, also with global flags such
+as `--profile X`:
+  - `databricks experimental aitools tools discover-schema`.
+  - `databricks experimental aitools tools query` with read-only SQL. The hook
+    removes literals, quoted identifiers, and comments in one pass. Then each
+    statement must start with SELECT, WITH, VALUES, DESCRIBE, DESC, SHOW, or
+    EXPLAIN. A SELECT, WITH, or VALUES statement must not contain a write word,
+    for example INSERT, DROP, MERGE, OPTIMIZE, or `http_request`. SQL that
+    contains a backslash is not read-only.
+  - `databricks genie ask`.
+  - `databricks <group> list` and `databricks <group> get`, for example
+    `catalogs list` and `tables get`. Other `get-*` commands, such as
+    `secrets get-secret`, are not read-only commands for the hook. `api get`
+    is not a read-only command for the hook, because it can return a secret.
+
+Asks the first time in each session for each dbt target:
   - dbt `show`, `compile`, and `test`, direct or through a runner. Key:
     `dbt:<target>`. The target comes from `-t` or `--target`, else it is
     `<none>`.
@@ -26,9 +37,11 @@ Asks the first time in each session for each profile or dbt target:
 With --record, the hook runs as a PostToolUse hook. A PostToolUse hook runs
 only after the user approves the command. The hook then records the keys of
 the command in the session store of `approvals.py`. A later command with only
-approved keys gets an allow, which skips the auto-mode prompt. The allow
-occurs only when each simple command in the line is a direct `databricks` or
-dbt call with no env assignment. An env assignment can change the workspace.
+approved keys gets an allow, which skips the auto-mode prompt.
+
+An allow occurs only when each simple command in the line is a direct
+`databricks` or dbt call with no env assignment. An allow skips the prompt for
+the full line. An env assignment can change the workspace.
 
 Asks each time:
   - Databricks CLI commands that deploy, run, or start billable compute, also
@@ -40,10 +53,8 @@ Asks each time:
   - Each other dbt subcommand that connects to a target, direct or through a
     runner (`uv run dbt ...`, `poetry run dbt ...`, `python -m dbt ...`).
     The hook does not check `deps`, `clean`, `parse`, `ls`, `list`, and `init`.
-  - `databricks experimental aitools tools query` when the SQL is an
-    unbounded row-level scan: no final LIMIT n (with an optional OFFSET m),
-    not DESCRIBE or SHOW, and not a plain aggregate. SQL comments are ignored.
-    Also when the hook cannot read the SQL.
+  - `databricks experimental aitools tools query` when the SQL is not
+    read-only, or when the hook cannot read the SQL.
   - `xargs`, `watch`, or `parallel` with `databricks` or `dbt` in their
     arguments, and `find` with them after `-exec`, `-execdir`, `-ok`, or
     `-okdir`. The parser does not read into these commands.
@@ -99,7 +110,12 @@ PROD_TEXT = re.compile(
     r"|profile\s*=\s*[\"']prod[\"']",
     re.I)
 
-AGGREGATE_SELECT = re.compile(r"^\s*[\"']?\s*select\s+(count|sum|min|max|avg)\b", re.I)
+# One left-to-right pass, so that `'--'` is a literal and `-- '` is a comment. Backtick identifiers can hold quotes.
+SQL_NOISE = re.compile(r"'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"|`(?:[^`]|``)*`|--[^\r\n]*|/\*.*?\*/", re.S)
+READ_ONLY_START = re.compile(r"(?:\(\s*)*(select|with|values|describe|desc|show|explain)\b", re.I)
+# `replace`, `set`, `use`, and `comment` are not here: they are common in read-only SQL.
+WRITE_WORD = re.compile(r"\b(insert|update|delete|merge|drop|create|alter|truncate|grant|revoke|copy|optimize"
+                        r"|vacuum|refresh|call|http_request)\b", re.I)
 
 CLI_MESSAGE = (
     "This Databricks CLI command runs a job, pipeline, or deploy, or starts "
@@ -111,13 +127,15 @@ DBT_MESSAGE = (
     "confirmation each time (CLAUDE.md rule 9: Databricks Command Confirmation)."
 )
 SQL_MESSAGE = (
-    "This SQL has no LIMIT/DESCRIBE/SHOW and is not a "
-    "plain aggregate. Confirm the table's structure first "
-    "(discover-schema / DESCRIBE TABLE), then sample with SELECT * "
-    "... LIMIT 10 (CLAUDE.md rule 10: Sample Before Querying "
-    "Databricks Tables). Invoke the sampling-databricks-tables "
-    "skill first. It needs user confirmation each time."
+    "This SQL can change data or has a side effect. It needs user confirmation "
+    "each time (CLAUDE.md rule 9: Databricks Command Confirmation)."
 )
+SQL_UNREAD_MESSAGE = (
+    "databricks-guard cannot read the SQL of this query. It needs user confirmation "
+    "each time (CLAUDE.md rule 9: Databricks Command Confirmation)."
+)
+SESSION_REASON = "The user approved this dbt command kind and target earlier in this session."
+READ_ONLY_REASON = "This Databricks command only reads. It does not change data or start billable compute."
 
 
 def prod_message(matched):
@@ -201,28 +219,26 @@ def query_sql(args, cwd):
     return rest[0] if rest else None
 
 
-def is_unbounded_scan(sql):
-    """True unless the SQL ends in LIMIT n [OFFSET m], starts with DESCRIBE/SHOW, or is a plain aggregate."""
-    # Remove string literals before comments, so that `'limit 5'` and `'--'` are not read as SQL.
-    bare = re.sub(r"'(?:[^']|'')*'", "''", sql)
-    bare = re.sub(r"--[^\n]*|/\*.*?\*/", " ", bare, flags=re.S).strip()
-    if re.search(r"\blimit\s+\d+(\s+offset\s+\d+)?\s*;?\s*$", bare, re.I):
+def is_read_only(sql):
+    """True when each statement starts with a read keyword, and no SELECT, WITH, or VALUES statement has a write word."""
+    # A backslash escape in a literal changes where the literal stops, and that depends on a Spark setting.
+    if "\\" in sql:
         return False
-    if re.match(r"^\s*(describe|desc|show)\b", bare, re.I):
-        return False
-    if AGGREGATE_SELECT.match(bare) or re.search(r"\bgroup\s+by\b", bare, re.I):
-        return False
-    return True
+    statements = [part.strip() for part in SQL_NOISE.sub(" ", sql).split(";") if part.strip()]
+    for statement in statements:
+        start = READ_ONLY_START.match(statement)
+        if not start or (start.group(1).lower() in ("select", "with", "values") and WRITE_WORD.search(statement)):
+            return False
+    return bool(statements)
 
 
 def first_use_message(key):
-    kind, _, name = key.rpartition(":")
-    what = "Databricks query on profile" if kind == "databricks:query" else "dbt show, compile, or test on target"
-    return f"First {what} {name} in this session needs user confirmation (CLAUDE.md rule 9)."
+    return (f"First dbt show, compile, or test on target {key.removeprefix('dbt:')} in this session "
+            "needs user confirmation (CLAUDE.md rule 9).")
 
 
 def classify(env, argv, cwd):
-    """Return ("deny", reason), ("ask", reason) or ("session", key) for one simple command, else None."""
+    """Return ("deny", reason), ("ask", reason), ("allow", reason) or ("session", key) for one simple command, else None."""
     if argv[0] in cmdparse.RUNNERS and any(
             os.path.basename(arg) in ("databricks", "dbt") for arg in runner_args(argv)):
         args = runner_args(argv)
@@ -236,7 +252,7 @@ def classify(env, argv, cwd):
             if prod:
                 return "deny", prod_message(prod)
         return "ask", CLI_MESSAGE
-    profile = flag_value(argv[1:], ("-p", "--profile")) or env.get("DATABRICKS_CONFIG_PROFILE") or "<none>"
+    profile = flag_value(argv[1:], ("-p", "--profile")) or env.get("DATABRICKS_CONFIG_PROFILE") or ""
     if argv[0] == "databricks" and profile.lower() == "prod":
         return "deny", prod_message(f"profile {profile}")
     if argv[0] == "databricks" and not HELP_FLAGS & set(argv[1:]):
@@ -245,11 +261,12 @@ def classify(env, argv, cwd):
             return "ask", CLI_MESSAGE
         if pos[:4] == ["experimental", "aitools", "tools", "query"]:
             sql = query_sql(argv[1:], cwd)
-            if sql is None or is_unbounded_scan(sql):
-                return "ask", SQL_MESSAGE
-            return "session", f"databricks:query:{profile}"
-        if pos[:2] == ["genie", "ask"]:
-            return "session", f"databricks:query:{profile}"
+            if sql is None:
+                return "ask", SQL_UNREAD_MESSAGE
+            return ("allow", READ_ONLY_REASON) if is_read_only(sql) else ("ask", SQL_MESSAGE)
+        if (pos[:4] == ["experimental", "aitools", "tools", "discover-schema"] or pos[:2] == ["genie", "ask"]
+                or (pos[1:2] in (["list"], ["get"]) and pos[0] != "api")):
+            return "allow", READ_ONLY_REASON
     args = dbt_args(argv)
     if args is not None and not HELP_FLAGS & set(args):
         sub = cmdparse.positionals(args, DBT_VALUE_FLAGS)[:1]
@@ -303,7 +320,7 @@ def main() -> None:
         return
 
     approved = approvals.approved(data)
-    ask_reason, found, all_direct = None, False, True
+    ask_reason, allow_reason, all_direct = None, None, True
     for env, argv, _ in commands:
         all_direct = all_direct and not env and (argv[0] == "databricks" or dbt_args(argv) is not None)
         result = classify(env, argv, cwd)
@@ -313,16 +330,18 @@ def main() -> None:
         if kind == "deny":
             deny(value)
         if kind == "session":
-            found = True
+            allow_reason = SESSION_REASON
             if value not in approved:
                 ask_reason = ask_reason or first_use_message(value)
+        elif kind == "allow":
+            allow_reason = allow_reason or value
         else:
             ask_reason = ask_reason or value
     if ask_reason:
         decide("ask", ask_reason)
     # An allow also skips the prompt for each other command in the line, so allow only direct calls.
-    if found and all_direct:
-        decide("allow", "The user approved this Databricks query kind and profile or dbt target earlier in this session.")
+    if allow_reason and all_direct:
+        decide("allow", allow_reason)
 
 
 if __name__ == "__main__":

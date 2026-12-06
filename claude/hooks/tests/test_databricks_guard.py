@@ -72,7 +72,6 @@ ASK = [
     "databricks bundle deploy",
     "databricks bundle -t prod deploy",
     "databricks --profile production bundle deploy",
-    'databricks -p DEFAULT experimental aitools tools query "SELECT 1 LIMIT 1"',
     "databricks bundle destroy",
     "databricks bundle validate",
     "databricks jobs submit --json @run.json",
@@ -86,8 +85,6 @@ ASK = [
     "dbt show --inline 'select 1'",
     "bash -c 'dbt run'",
     "echo ALLOW_DATABRICKS_RUN=1 && databricks bundle deploy",
-    'databricks experimental aitools tools query "SELECT * FROM t"',
-    "databricks experimental aitools tools query \"SELECT * FROM t WHERE note = 'limit 5'\"",
     'echo "$(dbt run)"',
     "eval databricks bundle deploy",
     "nice -n 5 dbt run",
@@ -106,23 +103,67 @@ ASK = [
     "databricks apps create my-app",
     "databricks clusters edit 123",
     "databricks api POST /api/2.1/jobs/run-now",
-    'databricks experimental aitools tools query "SELECT a FROM t -- limit 10"',
-    'databricks experimental aitools tools query "SELECT a FROM t /* limit 10 */"',
-    'databricks experimental aitools tools query --warehouse abc "SELECT * FROM t"',
     "ALLOW_DATABRICKS_RUN=1 databricks bundle deploy",
-    'databricks experimental aitools tools query "SELECT * FROM t LIMIT 10"',
-    'databricks experimental aitools tools query "DESCRIBE TABLE t"',
-    'databricks experimental aitools tools query "SELECT count(*) FROM t"',
-    'databricks experimental aitools tools query "SELECT * FROM t LIMIT 10 OFFSET 5"',
-    'databricks experimental aitools tools query --warehouse-id abc "SELECT 1 LIMIT 1"',
-    'databricks experimental aitools tools query --warehouse abc "SELECT 1 LIMIT 1"',
-    "databricks genie ask 'how many rows'",
     "dbt compile --target dev",
     "uv run dbt show -s m",
+    'databricks experimental aitools tools query "INSERT INTO t SELECT * FROM s LIMIT 5"',
+    'databricks experimental aitools tools query "DROP TABLE t"',
+    'databricks experimental aitools tools query "SELECT 1; DROP TABLE t"',
+    'databricks experimental aitools tools query "CREATE OR REPLACE TABLE t AS SELECT 1"',
+    'databricks experimental aitools tools query "MERGE INTO t USING s ON t.id = s.id WHEN MATCHED THEN DELETE"',
+    "databricks experimental aitools tools query \"SELECT http_request(conn => 'c', method => 'POST', path => '/x')\"",
+    'databricks experimental aitools tools query "OPTIMIZE t"',
+    'databricks experimental aitools tools query "WITH x AS (SELECT 1) INSERT INTO t SELECT * FROM x"',
+    'databricks experimental aitools tools query "SET x = 1"',
+    'databricks experimental aitools tools query ""',
+    "databricks experimental aitools tools query \"SELECT '--'; DROP TABLE t\"",
+    "databricks experimental aitools tools query \"SELECT 1 -- '\n; DROP TABLE t; -- '\"",
+    "databricks experimental aitools tools query \"SELECT 1 --\r; DROP TABLE t\"",
+    "databricks experimental aitools tools query \"SELECT \\`x'\\` FROM t; DROP TABLE t; SELECT 'y\"",
+    "databricks experimental aitools tools query \"SELECT 'a\\\\'; DROP TABLE t; --'\"",
+    "databricks experimental aitools tools query --file /nonexistent/q.sql",
+    "databricks experimental aitools tools query",
+]
+
+ALLOW = [
+    "databricks -p DEFAULT experimental aitools tools discover-schema main.s.t",
+    "databricks --profile DEFAULT experimental aitools tools discover-schema main.s.t",
+    'databricks -p DEFAULT experimental aitools tools query "SELECT 1 LIMIT 1"',
+    'databricks experimental aitools tools query "SELECT * FROM t LIMIT 10"',
+    'databricks experimental aitools tools query "SELECT * FROM t LIMIT 10 OFFSET 5"',
+    'databricks experimental aitools tools query "DESCRIBE TABLE t"',
+    'databricks experimental aitools tools query "SHOW TABLES"',
+    'databricks experimental aitools tools query "SELECT count(*) FROM t"',
+    'databricks experimental aitools tools query "SELECT * FROM t"',
+    'databricks experimental aitools tools query "WITH x AS (SELECT 1) SELECT * FROM x"',
+    'databricks experimental aitools tools query "(SELECT 1) UNION (SELECT 2);"',
+    'databricks experimental aitools tools query "EXPLAIN SELECT * FROM t"',
+    'databricks experimental aitools tools query "VALUES (1), (2)"',
+    'databricks experimental aitools tools query "SELECT updated_at, created FROM t"',
+    'databricks experimental aitools tools query --warehouse abc "SELECT * FROM t"',
+    'databricks experimental aitools tools query --warehouse-id abc "SELECT 1 LIMIT 1"',
+    "databricks experimental aitools tools query \"SELECT replace(a,'x','y') FROM t\"",
+    "databricks experimental aitools tools query \"SELECT * FROM t WHERE note = 'drop table'\"",
+    "databricks experimental aitools tools query \"SELECT * FROM t WHERE note = 'it''s; drop'\"",
+    "databricks experimental aitools tools query 'SELECT \"drop; table\" FROM t'",
+    "databricks experimental aitools tools query \"SELECT * FROM t WHERE note = 'limit 5'\"",
+    'databricks experimental aitools tools query "SELECT a FROM t -- limit 10"',
+    'databricks experimental aitools tools query "SELECT a FROM t /* ; DROP TABLE t */"',
+    "databricks genie ask 'how many rows'",
+    "databricks catalogs list",
+    "databricks schemas list main",
+    "databricks tables get a.b.c",
+    "databricks warehouses list",
+    "databricks --profile production jobs list",
+    "databricks -p PRODUCTION_X jobs list",
+    "databricks --profile=PROD_X jobs list",
+    "databricks -pDEFAULT jobs list",
+    "databricks -p=DEFAULT jobs list",
 ]
 
 PASS = [
     "ls",
+    "databricks api get /api/2.0/secrets/get",
     'gh pr create --title "fix: x" --body "Ran dbt test"',
     'git commit -m "docs: explain dbt run"',
     COMMIT_HEREDOC,
@@ -143,11 +184,11 @@ PASS = [
     "databricks bundle deploy --help",
     'git commit -m "fix: \\`dbt run\\`"',
     "mkdir -p prod/x",
-    "databricks --profile production jobs list",
-    "databricks -p PRODUCTION_X jobs list",
-    "databricks --profile=PROD_X jobs list",
-    "databricks -pDEFAULT jobs list",
-    "databricks -p=DEFAULT jobs list",
+    "databricks catalogs list --help",
+    "databricks secrets get-secret scope key",
+    "databricks tables list main s | jq .",
+    "DATABRICKS_CONFIG_PROFILE=DEFAULT databricks catalogs list",
+    "databricks catalogs list && rm -rf x",
 ]
 
 
@@ -174,16 +215,24 @@ class Guard(unittest.TestCase):
         for cmd in ASK:
             self.assertEqual(decision(cmd), "ask", cmd)
 
+    def test_allow(self):
+        for cmd in ALLOW:
+            self.assertEqual(decision(cmd), "allow", cmd)
+
+    def test_allow_and_ask_in_one_line_asks(self):
+        self.assertEqual(decision("databricks catalogs list && databricks bundle deploy"), "ask")
+
     def test_pass(self):
         for cmd in PASS:
             self.assertIsNone(decision(cmd), cmd)
 
     def test_query_file(self):
-        with tempfile.NamedTemporaryFile("w", suffix=".sql", delete=False) as handle:
-            handle.write("SELECT * FROM t LIMIT 5")
-        for flag in (f"--file {handle.name}", f"--file={handle.name}"):
-            self.assertEqual(decision(f"databricks experimental aitools tools query {flag}"), "ask", flag)
-        Path(handle.name).unlink()
+        for sql, expected in (("SELECT * FROM t LIMIT 5", "allow"), ("DELETE FROM t", "ask")):
+            with tempfile.NamedTemporaryFile("w", suffix=".sql", delete=False) as handle:
+                handle.write(sql)
+            self.addCleanup(Path(handle.name).unlink)
+            for flag in (f"--file {handle.name}", f"--file={handle.name}", f"-f {handle.name}"):
+                self.assertEqual(decision(f"databricks experimental aitools tools query {flag}"), expected, flag)
 
     def test_non_string_command_denies(self):
         out = run_hook(json.dumps({"tool_name": "Bash", "tool_input": {"command": 5}}))
@@ -213,36 +262,25 @@ class SessionApproval(unittest.TestCase):
     def record(self, command, session_id="S"):
         self.assertIsNone(self.hook(command, session_id, record=True))
 
-    def test_first_query_asks_with_key_in_reason(self):
-        payload = {"tool_name": "Bash", "session_id": "S", "tool_input": {"command": QUERY.replace("DEFAULT", "STAGING")}}
+    def test_read_only_needs_no_record(self):
+        self.assertEqual(self.hook(QUERY), "allow")
+        self.assertEqual(self.hook("databricks -p STAGING genie ask 'q'"), "allow")
+        self.assertEqual(self.hook('databricks experimental aitools tools query "SELECT * FROM t"'), "allow")
+        self.record(QUERY)
+        self.assertEqual(os.listdir(self.tmp), [])
+
+    def test_first_dbt_asks_with_target_in_reason(self):
+        payload = {"tool_name": "Bash", "session_id": "S", "tool_input": {"command": "dbt show --target staging"}}
         out = json.loads(run_hook(json.dumps(payload), tmpdir=self.tmp).stdout)["hookSpecificOutput"]
         self.assertEqual(out["permissionDecision"], "ask")
-        self.assertIn("STAGING", out["permissionDecisionReason"])
-
-    def test_query_approval_is_per_profile_and_session(self):
-        self.record(QUERY)
-        self.assertEqual(self.hook('databricks -p DEFAULT experimental aitools tools query "DESCRIBE t"'), "allow")
-        self.assertEqual(self.hook('databricks --profile=DEFAULT experimental aitools tools query "SHOW TABLES"'),
-                         "allow")
-        self.assertEqual(self.hook('databricks -pDEFAULT experimental aitools tools query "SHOW TABLES"'), "allow")
-        self.assertEqual(self.hook('databricks -p=DEFAULT experimental aitools tools query "SHOW TABLES"'), "allow")
-        self.assertEqual(self.hook(QUERY.replace("DEFAULT", "STAGING")), "ask")
-        self.assertEqual(self.hook(QUERY.replace("-p DEFAULT ", "")), "ask")
-        self.assertEqual(self.hook(QUERY, session_id="T"), "ask")
-        self.assertEqual(self.hook('databricks -p DEFAULT experimental aitools tools query "SELECT * FROM t"'), "ask")
-        self.assertEqual(self.hook("databricks -p DEFAULT bundle deploy"), "ask")
-
-    def test_genie_shares_the_query_key(self):
-        self.record("databricks -p DEFAULT genie ask 'how many rows'")
-        self.assertEqual(self.hook(QUERY), "allow")
-        self.assertEqual(self.hook("databricks -p STAGING genie ask 'q'"), "ask")
+        self.assertIn("staging", out["permissionDecisionReason"])
 
     def test_always_ask_kinds_are_not_recorded(self):
         self.record("databricks -p DEFAULT bundle deploy")
-        self.record('databricks -p DEFAULT experimental aitools tools query "SELECT * FROM t"')
+        self.record('databricks -p DEFAULT experimental aitools tools query "DROP TABLE t"')
         self.record("dbt run --target dev")
         self.assertEqual(self.hook("databricks -p DEFAULT bundle deploy"), "ask")
-        self.assertEqual(self.hook(QUERY), "ask")
+        self.assertEqual(self.hook('databricks -p DEFAULT experimental aitools tools query "DROP TABLE t"'), "ask")
         self.assertEqual(self.hook("dbt show --target dev"), "ask")
 
     def test_dbt_approval_is_per_target(self):
@@ -254,16 +292,15 @@ class SessionApproval(unittest.TestCase):
         self.assertEqual(self.hook("dbt test"), "ask")
 
     def test_mixed_lines(self):
-        self.record(QUERY)
         self.assertIsNone(self.hook(QUERY + " && rm -rf x"))
         self.assertIsNone(self.hook("DATABRICKS_HOST=x " + QUERY))
         self.assertEqual(self.hook(QUERY + " && databricks bundle deploy"), "ask")
         self.assertIsNone(self.hook("ls"))
 
-    def test_env_profile_is_part_of_the_key(self):
-        self.record("DATABRICKS_CONFIG_PROFILE=STAGING " + QUERY.replace("-p DEFAULT ", ""))
-        self.assertEqual(self.hook(QUERY.replace("-p DEFAULT ", "")), "ask")
-        self.assertEqual(self.hook(QUERY.replace("DEFAULT", "STAGING")), "allow")
+    def test_read_only_and_approved_dbt_in_one_line(self):
+        self.assertEqual(self.hook(QUERY + " && dbt show --target dev"), "ask")
+        self.record("dbt show --target dev")
+        self.assertEqual(self.hook(QUERY + " && dbt show --target dev"), "allow")
 
     def test_prod_deny_beats_session_approval(self):
         prod = QUERY.replace("DEFAULT", "PROD")
@@ -280,11 +317,12 @@ class SessionApproval(unittest.TestCase):
         self.assertEqual(self.hook(prod), "deny")
 
     def test_record_needs_a_safe_session_id(self):
-        self.record(QUERY, session_id="../x")
-        self.record(QUERY, session_id="")
+        dbt = "dbt show --target dev"
+        self.record(dbt, session_id="../x")
+        self.record(dbt, session_id="")
         self.assertEqual(os.listdir(self.tmp), [])
-        self.assertEqual(self.hook(QUERY, session_id="../x"), "ask")
-        self.assertEqual(self.hook(QUERY, session_id=None), "ask")
+        self.assertEqual(self.hook(dbt, session_id="../x"), "ask")
+        self.assertEqual(self.hook(dbt, session_id=None), "ask")
 
     def test_record_ignores_bad_input(self):
         self.assertEqual(run_hook("not json", record=True, tmpdir=self.tmp).stdout, "")

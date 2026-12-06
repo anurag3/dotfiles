@@ -116,12 +116,12 @@ File content combines all three, with this precedence:
 
 ## 9. Databricks Command Confirmation
 
-**Never run a Databricks command without confirming with the user first.** This includes the CLI, `dbt` invocations against a Databricks target, SQL against a warehouse, job/pipeline triggers, and cluster operations. It also includes commands that look read-only (`dbt test`, `dbt run`, `databricks bundle validate`) when they execute against a live workspace/warehouse. Applies on top of any Databricks skill's own guidance.
+**Run read-only Databricks work without asking the user. Ask the user before you run each other Databricks command.** This rule applies on top of the guidance in each Databricks skill.
 
 - Before you run a Databricks command, state the exact command and its target (profile, catalog, schema, warehouse) in your reply.
-- `databricks-guard.py` asks the user for approval in a permission prompt.
-- Queries (`aitools` query, `genie ask`, `dbt show`, `dbt compile`, `dbt test`) ask the first time for each profile or dbt target in each session.
-- Deploys, job and pipeline runs, compute starts, API writes, other dbt commands, and unbounded scans ask each time.
+- Read-only work runs with no prompt. `databricks-guard.py` allows it. Read-only work is `discover-schema`, read-only SQL through `aitools` query, `genie ask`, and CLI `list` or `get` commands other than `api get`.
+- Ask the user first for SQL that writes data or has a side effect, deploys, job and pipeline runs, compute starts, and API writes. `databricks-guard.py` asks each time.
+- Ask the user first for each dbt command that connects to a target. `dbt show`, `dbt compile`, and `dbt test` ask one time for each target in each session. Other dbt commands ask each time.
 - Never run a command against Databricks prod (the `PROD` profile or the `hginsights-prod` host). `databricks-guard.py` denies it. The user runs prod work with `!`.
 
 **Databricks identity: use `anurag.desai@hginsights.com`, never `anurag.desai@hginsights.ai`.** The `.ai` address is the Claude account only. It is not a Databricks user. This rule overrides the user email that Claude Code puts in the session context.
