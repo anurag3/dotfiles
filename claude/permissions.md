@@ -28,10 +28,9 @@ Claude asks for approval before it runs these commands. An `ask` rule has priori
 
 | Rule | Why it asks |
 |---|---|
-| `Bash(git push *)` | Approve each push to a remote branch |
 | `Bash(gh pr create *)` | Approve each new pull request |
 
-An ask rule matches the plain command text only. The `git-safety-guard.py` hook asks for approval for all other forms of `git push`, `gh pr create`, and `gh pr new`, for example `git -C . push` and `gh -R o/r pr create`.
+An ask rule matches the plain command text only. The `git-safety-guard.py` hook asks for approval for all other forms of `gh pr create` and `gh pr new`, for example `gh -R o/r pr create`. The hook also asks for the first `git commit` and the first `git push` in each session, in all forms, for example `git -C . push`.
 
 ## `deny`
 
@@ -48,6 +47,36 @@ Claude cannot run these commands.
 | `Bash(gh repo delete *)` | Repository removal |
 
 A deny rule matches the command text only. The `git-safety-guard.py` hook also blocks the forms that text matching misses, for example `git -C . reset --hard` and `git push origin +main`.
+
+## Hook tiers
+
+Hooks add rules that `settings.json` cannot express. Hook decisions combine as deny, then ask, then allow. A `deny` or `ask` rule in `settings.json` still has priority over a hook allow. The user runs a denied command with `!`.
+
+### Databricks (`databricks-guard.py`)
+
+| Tier | Commands |
+|---|---|
+| Deny | Prod: profile `PROD`, the prod host, bundle or dbt target `prod` |
+| Deny | SQL `DROP`, `TRUNCATE`, `DELETE`, `VACUUM`, also in `api post .../sql/statements` |
+| Deny | CLI verbs `delete`, `permanent-delete`, `destroy`, `rm`, `trash`, `delete-*`, and `api delete` |
+| Ask once for each session and kind | `bundle deploy`, `run`, `validate`; `jobs run-now`, `submit`, `repair-run`; `pipelines start-update`; `warehouses` and `clusters` start or create; `apps` create, deploy, start; `api` writes; SQL writes; dbt |
+| Ask once for the exact command | Each other uncommon command, for example `jobs reset` and `fs cp` |
+| Ask each time | Ambiguous commands, file inputs (`@file`, `--file`, `-f`), and runners |
+| Allow | `discover-schema`, read-only `aitools` query, `genie ask`, `list` and `get` verbs, and read-only commands piped into read-only shell commands |
+
+The approval key includes the profile, the target, and each force flag.
+
+### Bash (`bash-guard.py`)
+
+| Tier | Commands |
+|---|---|
+| Deny | `rm` with `-r` or `-f` outside a temp folder, and `find -delete` |
+| Deny | `sudo`, `doas`, `diskutil` (except `list` and `info`), `dd of=`, `mkfs*`, `newfs*` |
+| Deny | `chmod`, `chown`, `chgrp` with `-R` |
+| Deny | A line with a trigger word and shell syntax that can hide the command name |
+| Ask | None. The hook asks only after an internal error on a line with a trigger word |
+| Allow | A line where each command only reads |
+| No vote | Each other command. Auto mode decides |
 
 ## Other keys
 

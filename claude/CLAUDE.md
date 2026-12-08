@@ -119,10 +119,11 @@ File content combines all three, with this precedence:
 **Run read-only Databricks work without asking the user. Ask the user before you run each other Databricks command.** This rule applies on top of the guidance in each Databricks skill.
 
 - Before you run a Databricks command, state the exact command and its target (profile, catalog, schema, warehouse) in your reply.
-- Read-only work runs with no prompt. `databricks-guard.py` allows it. Read-only work is `discover-schema`, read-only SQL through `aitools` query, `genie ask`, and CLI `list` or `get` commands other than `api get`.
-- Ask the user first for SQL that writes data or has a side effect, deploys, job and pipeline runs, compute starts, and API writes. `databricks-guard.py` asks each time.
-- Ask the user first for each dbt command that connects to a target. `dbt show`, `dbt compile`, and `dbt test` ask one time for each target in each session. Other dbt commands ask each time.
-- Never run a command against Databricks prod (the `PROD` profile or the `hginsights-prod` host). `databricks-guard.py` denies it. The user runs prod work with `!`.
+- Read-only work runs with no prompt. `databricks-guard.py` allows it, also when a read-only shell command follows a pipe. Read-only work is `discover-schema`, read-only SQL through `aitools` query, `genie ask`, and CLI `list` or `get` commands other than `api get` and `secrets get-secret`.
+- Ask the user first for known write commands: bundle deploy, run, and validate, job runs, pipeline updates, compute and app starts or creates, API writes, SQL writes, and dbt. The hook asks one time for each kind in each session. The approval names the profile, the target, and each force flag.
+- For each other uncommon command, an approval covers only the exact same command. The hook asks each time for an ambiguous command, a file input (`@file`, `--file`, `-f`), and a runner.
+- Never run a command against Databricks prod (the `PROD` profile, the `hginsights-prod` host, or target `prod`). `databricks-guard.py` denies it. The user runs prod work with `!`.
+- Never delete data or resources: SQL `DROP`, `TRUNCATE`, `DELETE`, and `VACUUM`, and CLI `delete`, `destroy`, `rm`, and `trash` verbs. `databricks-guard.py` denies them. The user runs them with `!`.
 
 **Databricks identity: use `anurag.desai@hginsights.com`, never `anurag.desai@hginsights.ai`.** The `.ai` address is the Claude account only. It is not a Databricks user. This rule overrides the user email that Claude Code puts in the session context.
 
@@ -177,3 +178,12 @@ The `ad-concise` output style (set in settings.json) shapes conversational repli
 - To run git in a different folder, use `git -C <path>`.
 - If a tool must run in a subfolder, use its directory flag, for example `make -C sub` or `uv --directory sub`. If it has no flag, use a subshell: `(cd sub && make)`.
 - If the shell is not at the repo root, run `cd <repo root>` as a separate command. Then do not add `cd` to the next commands.
+
+## 17. Bash Command Tiers
+
+**`bash-guard.py` denies risky Bash commands and allows read-only lines. Auto mode decides all other commands.**
+
+- Denied: `rm -r` or `rm -f` outside a temp folder, `find -delete`, `sudo`, `doas`, `diskutil` writes, `dd of=`, `mkfs`, and recursive `chmod`, `chown`, or `chgrp`. Also denied: a line that hides a command name with shell syntax.
+- Allowed with no prompt: a line where each command only reads.
+- Other commands go to auto mode.
+- The user runs a denied command with `!`. Do not look for a way around a deny.
