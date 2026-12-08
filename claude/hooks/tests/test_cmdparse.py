@@ -1,3 +1,5 @@
+import os
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -49,6 +51,32 @@ class Bypasses(unittest.TestCase):
                     "doas -u root git status", "timeout -s KILL 5 git status"):
             self.assertEqual(argvs(cmd), [["git", "status"]], cmd)
 
+    def test_removed_wrappers_collected(self):
+        for cmd, expected in (("sudo ls", ["sudo"]), ("bash -c 'env /usr/bin/doas -u r ls'", ["env", "doas"]),
+                              ("echo $(nice sudo id)", ["nice", "sudo"]), ("sudo -v", ["sudo"]),
+                              ('echo "sudo x"', [])):
+            wrappers = []
+            cmdparse.simple_commands(cmd, wrappers=wrappers)
+            self.assertEqual(set(wrappers), set(expected), cmd)
+
+    def test_command_name_lowercased(self):
+        self.assertEqual(argvs("RM -rf x; /bin/Git status; SUDO -u r Ls"), [["rm", "-rf", "x"], ["git", "status"], ["ls"]])
+
+    def test_arch_wrapper(self):
+        for cmd in ("arch -arm64 git status", "arch -x86_64 git status", "arch -arch arm64 -e A=1 git status"):
+            self.assertEqual(argvs(cmd), [["git", "status"]], cmd)
+
+    def test_standalone_assignments_collected(self):
+        assigns = {}
+        argv = [a for _, a, _ in cmdparse.simple_commands('PATH=.; X=1 ls; echo "$(S=/tmp)"', assigns=assigns)]
+        self.assertEqual(argv, [["ls"], ["echo", "$(S=/tmp)"]])
+        self.assertEqual(assigns, {"PATH": ".", "S": "/tmp"})
+
+    def test_raw_command_names_collected(self):
+        names = []
+        cmdparse.simple_commands("./evil/cat x | nice /bin/ls; bash -c 'git status'", names=names)
+        self.assertEqual(names, ["./evil/cat", "/bin/ls", "bash", "git"])
+
     def test_env_split_string(self):
         self.assertEqual(argvs("env -S 'FOO=1 git push -f'"), [self.PUSH])
 
@@ -85,6 +113,11 @@ class Bypasses(unittest.TestCase):
         cmd = "git commit -m \"$(cat <<'EOF'\nfix: x\n\nUse `don't` here.\nEOF\n)\""
         self.assertEqual(argvs(cmd)[0][:3], ["git", "commit", "-m"])
 
+    def test_empty_heredoc_body_ends_at_first_delimiter(self):
+        for cmd in ("cat <<'EOF'\nEOF\nrm -rf ~/x\nEOF", "cat <<EOF\nEOF\nrm -rf ~/x\nEOF"):
+            self.assertIn(["rm", "-rf", "~/x"], argvs(cmd), cmd)
+        self.assertEqual(argvs("git commit -m \"$(cat <<'EOF'\nEOF\n)\""), [["git", "commit", "-m", ""]])
+
     def test_shell_c_double_dash(self):
         self.assertIn(self.PUSH, argvs("bash -c -- 'git push -f'"))
 
@@ -113,3 +146,17 @@ class Helpers(unittest.TestCase):
 
     def test_split_gh(self):
         self.assertEqual(cmdparse.split_gh(["-R", "o/r", "pr", "create"]), ["pr", "create"])
+
+
+SYSTEM_PYTHON = "/usr/bin/python3"
+COMPILE = "import sys; compile(open(sys.argv[1]).read(), sys.argv[1], 'exec')"
+
+
+class SystemPython(unittest.TestCase):
+    @unittest.skipUnless(os.path.exists(SYSTEM_PYTHON), "no system Python")
+    def test_hooks_compile_with_system_python(self):
+        # A hook that does not compile crashes, and Claude Code then runs the command with no guard.
+        for path in sorted(Path(__file__).resolve().parent.parent.glob("*.py")):
+            with self.subTest(path=path.name):
+                result = subprocess.run([SYSTEM_PYTHON, "-c", COMPILE, str(path)], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)

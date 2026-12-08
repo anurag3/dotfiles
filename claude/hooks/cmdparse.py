@@ -17,10 +17,11 @@ import shlex
 
 # `"$(cat <<'EOF' ... EOF\n)"`: the body becomes one argument value.
 CAT_HEREDOC = re.compile(
-    r"\$\(\s*cat\s+<<-?\s*(['\"]?)(\w+)\1[ \t]*\n(.*?)\n[ \t]*\2[ \t]*\n?\s*\)", re.S
+    r"\$\(\s*cat\s+<<-?\s*(['\"]?)(\w+)\1[ \t]*\n(?:(.*?)\n)??[ \t]*\2[ \t]*\n?\s*\)", re.S
 )
 # Any other heredoc: the body becomes the stdin of its command, never command text.
-HEREDOC = re.compile(r"(?<!<)<<-?[ \t]*(['\"]?)(\w+)\1([^\n]*)\n(.*?)\n[ \t]*\2[ \t]*(?=\n|$)", re.S)
+# The body group is optional: the shell ends a heredoc at the first delimiter line, also when the body is empty.
+HEREDOC = re.compile(r"(?<!<)<<-?[ \t]*(['\"]?)(\w+)\1([^\n]*)\n(?:(.*?)\n)??[ \t]*\2[ \t]*(?=\n|$)", re.S)
 SEPARATOR = re.compile(r"^[;&|()\n]+$")
 GIT_OPTS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 # Wrapper options that take the next token as their value.
@@ -33,6 +34,7 @@ WRAPPER_VALUE_FLAGS = {
     "caffeinate": {"-t", "-w"},
     "exec": {"-a"},
     "timeout": {"-s", "--signal", "-k", "--kill-after"},
+    "arch": {"-arch", "-d", "-e"},
 }
 WRAPPERS = set(WRAPPER_VALUE_FLAGS) | {"command", "builtin", "nohup", "stdbuf"}
 KEYWORDS = {"{", "}", "!", "if", "then", "elif", "else", "fi", "while", "until", "do", "done", "coproc"}
@@ -51,8 +53,8 @@ def segments(command: str) -> list:
         stash.append(text)
         return f"__{kind}{len(stash) - 1}__"
 
-    command = CAT_HEREDOC.sub(lambda m: keep(m.group(3), "ARG"), command)
-    command = HEREDOC.sub(lambda m: f" {keep(m.group(4), 'STDIN')} {m.group(3)}", command)
+    command = CAT_HEREDOC.sub(lambda m: keep(m.group(3) or "", "ARG"), command)
+    command = HEREDOC.sub(lambda m: f" {keep(m.group(4) or '', 'STDIN')} {m.group(3)}", command)
 
     lex = shlex.shlex(command, posix=True, punctuation_chars=";&|()<>\n")
     lex.whitespace = " \t\r"
@@ -78,18 +80,24 @@ def segments(command: str) -> list:
     return [(t, s) for t, s in result if t]
 
 
-def strip_prefix(tokens):
-    """Return (env assignments, argv) without wrappers and keywords. argv[0] becomes its basename."""
+def strip_prefix(tokens, wrappers=None, names=None):
+    """Return (env assignments, argv) without wrappers and keywords. argv[0] becomes its lowercase basename.
+
+    When wrappers is a list, append the name of each wrapper that this function removes.
+    When names is a list, append argv[0] as it was before the basename change.
+    """
     env, i = {}, 0
     while i < len(tokens):
         assign = re.match(r"^(\w+)=(.*)$", tokens[i], re.S)
-        wrapper = os.path.basename(tokens[i])
+        wrapper = os.path.basename(tokens[i]).lower()
         if assign:
             env[assign.group(1)] = assign.group(2)
             i += 1
         elif tokens[i] in KEYWORDS:
             i += 1
         elif wrapper in WRAPPERS:
+            if wrappers is not None:
+                wrappers.append(wrapper)
             value_flags = WRAPPER_VALUE_FLAGS.get(wrapper, set())
             i += 1
             while i < len(tokens) and tokens[i].startswith("-"):
@@ -103,7 +111,10 @@ def strip_prefix(tokens):
         else:
             break
     argv = tokens[i:]
-    return env, ([os.path.basename(argv[0])] + argv[1:]) if argv else []
+    if names is not None and argv:
+        names.append(argv[0])
+    # macOS file names ignore case, so `RM` runs `rm`.
+    return env, ([os.path.basename(argv[0]).lower()] + argv[1:]) if argv else []
 
 
 def shell_script(argv):
@@ -153,17 +164,22 @@ def substitutions(text):
     return bodies
 
 
-def simple_commands(command, depth=0):
+def simple_commands(command, depth=0, wrappers=None, assigns=None, names=None):
     """Return (env, argv, heredoc stdin) for each simple command.
 
+    When wrappers is a list, append the name of each removed wrapper, for example `sudo`.
+    When assigns is a dict, add the variables that a standalone assignment sets, for example `PATH=.;`.
+    When names is a list, append the command name of each simple command, before the basename change.
     Raise ValueError on bad quoting or on nesting deeper than MAX_DEPTH.
     """
     if depth > MAX_DEPTH:
         raise ValueError("command nesting is too deep")
     out = []
     for tokens, stdin in segments(command):
-        env, argv = strip_prefix(tokens)
+        env, argv = strip_prefix(tokens, wrappers, names)
         if not argv:
+            if assigns is not None:
+                assigns.update(env)
             continue
         script = None
         if argv[0] in SHELLS:
@@ -173,11 +189,11 @@ def simple_commands(command, depth=0):
         elif argv[0] == "eval":
             script = " ".join(argv[1:])
         if script is not None:
-            out.extend(simple_commands(script, depth + 1))
+            out.extend(simple_commands(script, depth + 1, wrappers, assigns, names))
         else:
             out.append((env, argv, stdin))
     for body in substitutions(without_literal_heredocs(command)):
-        out.extend(simple_commands(body, depth + 1))
+        out.extend(simple_commands(body, depth + 1, wrappers, assigns, names))
     return out
 
 
