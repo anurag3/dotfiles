@@ -36,6 +36,19 @@ class SimpleCommands(unittest.TestCase):
     def test_quoted_text_is_one_arg(self):
         self.assertEqual(argvs('gh pr create --body "Ran dbt test"'), [["gh", "pr", "create", "--body", "Ran dbt test"]])
 
+    def test_escaped_or_quoted_semicolon_is_an_argument(self):
+        for semi in ("\\;", "';'", '";"'):
+            self.assertEqual(argvs(f"find . -exec echo {{}} {semi} -print"),
+                             [["find", ".", "-exec", "echo", "{}", ";", "-print"]])
+
+    def test_unescaped_semicolon_separates(self):
+        self.assertEqual(argvs("echo a; echo b"), [["echo", "a"], ["echo", "b"]])
+        self.assertEqual(argvs("echo a ; echo b"), [["echo", "a"], ["echo", "b"]])
+
+    def test_semicolon_inside_quotes_stays_one_arg(self):
+        self.assertEqual(argvs("echo 'a;b'"), [["echo", "a;b"]])
+        self.assertEqual(argvs('echo "x \\; y"'), [["echo", "x \\; y"]])
+
     def test_unbalanced_quote_raises(self):
         with self.assertRaises(ValueError):
             cmdparse.simple_commands("echo 'oops")

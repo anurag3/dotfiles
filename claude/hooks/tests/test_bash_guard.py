@@ -37,6 +37,7 @@ DENY = [
     "diskutil eraseDisk x", "dd if=a of=/dev/disk2", "mkfs.ext4 /dev/x", "chmod -R 777 .", "chown -Rv u .",
     "rm -rf /tmp", "rm -rf /tmp/", "rm --recursive build", "rm -Rf build", "rm -fr /tmp/x build",
     "rm -rf /tmp/../Users/x", "rm -rf `pwd`", "find . -exec rm -rf {} \\;", "echo x | xargs sudo rm",
+    "find . -name x -exec true {} \\; -delete", "find . -name x -exec true {} ';' -delete",
     "doas ls", "sudo -v", "env sudo ls", "newfs_apfs /dev/x", "mkfs /dev/x", "chgrp -R g .",
     "chmod --recursive 755 .", 'S=/tmp/x; S=/Users/y; rm -rf "$S"', 'S=/tmp/x rm -rf "$S"',
     "rm -rf 'unclosed", "find . -exec chmod -R 777 {} +", "S='/tmp/q'; rm -rf ${S}/sub",

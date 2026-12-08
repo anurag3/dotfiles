@@ -22,6 +22,8 @@ CAT_HEREDOC = re.compile(
 # Any other heredoc: the body becomes the stdin of its command, never command text.
 # The body group is optional: the shell ends a heredoc at the first delimiter line, also when the body is empty.
 HEREDOC = re.compile(r"(?<!<)<<-?[ \t]*(['\"]?)(\w+)\1([^\n]*)\n(?:(.*?)\n)??[ \t]*\2[ \t]*(?=\n|$)", re.S)
+# A lone escaped or quoted punctuation word, for example `\;` or `';'`.
+LITERAL_PUNCT = re.compile(r"""(?:\\([;&|()<>])|'([;&|()<>])'|"([;&|()<>])")(?=[ \t\r\n]|$)""")
 SEPARATOR = re.compile(r"^[;&|()\n]+$")
 GIT_OPTS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 # Wrapper options that take the next token as their value.
@@ -45,6 +47,33 @@ GH_OPTS_WITH_VALUE = {"-R", "--repo", "--hostname"}
 MAX_DEPTH = 3
 
 
+def protect_literal_punct(command: str, keep) -> str:
+    """Replace each unquoted lone `\\;` or `';'` word with a placeholder.
+
+    shlex gives a quoted or escaped punctuation word the same token as a separator.
+    The shell passes such a word to the command as an argument, for example to `find -exec`.
+    """
+    out, i, quote = [], 0, None
+    while i < len(command):
+        ch = command[i]
+        match = LITERAL_PUNCT.match(command, i) if quote is None and (i == 0 or command[i - 1] in " \t\r\n") else None
+        if match:
+            out.append(" " + keep(next(g for g in match.groups() if g), "ARG") + " ")
+            i = match.end()
+            continue
+        if quote is None and ch == "\\":
+            out.append(command[i:i + 2])
+            i += 2
+            continue
+        if quote is None and ch in "'\"":
+            quote = ch
+        elif ch == quote:
+            quote = None
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
 def segments(command: str) -> list:
     """Split a shell command into (tokens, heredoc stdin) for each simple command."""
     stash = []
@@ -56,6 +85,7 @@ def segments(command: str) -> list:
     command = CAT_HEREDOC.sub(lambda m: keep(m.group(3) or "", "ARG"), command)
     command = HEREDOC.sub(lambda m: f" {keep(m.group(4) or '', 'STDIN')} {m.group(3)}", command)
 
+    command = protect_literal_punct(command, keep)
     lex = shlex.shlex(command, posix=True, punctuation_chars=";&|()<>\n")
     lex.whitespace = " \t\r"
     lex.whitespace_split = True
