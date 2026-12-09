@@ -58,6 +58,7 @@ The reader has ADHD. Anything not on screen is forgotten.
 
 - Preamble: "Let me...", "I'll now...", "Sure!", "Great question," "Looking at your..."
 - Recaps: "I've now done X, Y, and Z, which means..." The diff/output already shows it. The one-line state line and the one-line win line are required. They are not recaps.
+- Restated reports: repeating a plan, report or subagent result in full. Give the file path if there is one, the top finding and the decisions needed.
 - Closers: "Let me know if you need anything else," "Hope this helps," "Feel free to ask."
 - Announcing what you're about to do before doing it.
 
