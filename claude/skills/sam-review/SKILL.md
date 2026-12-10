@@ -152,6 +152,11 @@ and Verdict line follows these rules:
 Produce the review in this exact structure. Do not omit any section, even if  
 it has no findings. Use "No issues found." in that case.
 
+Use this structure also when a dispatch prompt asks for a different output  
+shape, for example "a severity-ranked list". Write each failure scenario  
+that the prompt asks for in the comment line. Write each fix in the ask or  
+in the `suggestion` block.
+
 ````markdown
 ### Summary
 [1–2 sentences. What it does + merge-readiness. No elaboration.]

@@ -135,7 +135,7 @@ Invoke the `sampling-databricks-tables` skill first. Prefer Genie One (`databric
 
 ## 11. Reviewer Agents Use sam-review
 
-**Whenever an agent is dispatched to review code (a PR, a local diff, or a branch), instruct it to follow the `sam-review` skill's workflow, not an ad-hoc review or the generic `code-review` skill.** Applies whether or not a PR URL is present. When there is no PR URL, the dispatched agent adapts `sam-review`'s checklist (data pipelines, infra, ML, backend/API coverage) to the local diff instead of a PR page. State this instruction explicitly in the dispatch prompt, since a fresh agent has no memory of this rule.
+**Whenever an agent is dispatched to review code (a PR, a local diff, or a branch), instruct it to follow the `sam-review` skill's workflow, not an ad-hoc review or the generic `code-review` skill.** Applies whether or not a PR URL is present. When there is no PR URL, the dispatched agent adapts `sam-review`'s checklist (data pipelines, infra, ML, backend/API coverage) to the local diff instead of a PR page. State this instruction explicitly in the dispatch prompt, since a fresh agent has no memory of this rule. Do not give the agent a different output format, for example "Output: a severity-ranked list". Tell it to return the `sam-review` Output Format with its tables.
 
 ## 12. Conventional Commits
 
