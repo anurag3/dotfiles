@@ -24,7 +24,6 @@ Example: asked to "cache this" - clarify in-memory per-request vs. persistent ac
 - No "flexibility" or "configurability" that wasn't requested.
 - No error handling for impossible scenarios.
 - If you write 200 lines and it could be 50, rewrite it.
-- Always follow YAGNI principles: never implement something "for future use". Implement only what's needed right now.
 - Prefer one-liners over multi-line solutions when clarity isn't sacrificed.
 
 Ask yourself: "Would a senior engineer say this is overcomplicated?" If yes, simplify.
@@ -81,7 +80,10 @@ Plan format (add to every plan that `superpowers:writing-plans` or plan mode wri
 
 To execute or resume a plan, including after compaction, invoke the `executing-plans-in-waves` skill first.
 
-Exception: for a single task with no plan, dispatch one `implementer` directly. Set its `model` from the "Model selection" table in `~/.claude/skills/executing-plans-in-waves/SKILL.md`. If its tests fail or its review has findings, follow "Model escalation" in the same file. Only deviate if the user explicitly asks for inline execution or another approach.
+For a single task with no plan:
+
+- Make the change inline when it changes 2 files or fewer and needs no design decision.
+- Otherwise, dispatch one `implementer`. Set its `model` from the "Model selection" table in `~/.claude/skills/executing-plans-in-waves/SKILL.md`. If its tests fail or its review has findings, follow "Model escalation" in the same file.
 
 `plan-file-location-guard.py` replaces the superpowers subagent-driven-development header in plan files.
 
@@ -116,61 +118,45 @@ File content combines all three, with this precedence:
 
 ## 9. Databricks Command Confirmation
 
-**Run read-only Databricks work without asking the user. Ask the user before you run each other Databricks command.** This rule applies on top of the guidance in each Databricks skill.
+**Before you run a Databricks command, state the exact command and its target (profile, catalog, schema, warehouse). `databricks-guard.py` allows read-only work, asks for approval of other commands, and denies prod and delete commands.** This rule applies on top of the guidance in each Databricks skill.
 
-- Before you run a Databricks command, state the exact command and its target (profile, catalog, schema, warehouse) in your reply.
-- Read-only work runs with no prompt. `databricks-guard.py` allows it, also when a read-only shell command follows a pipe. Read-only work is `discover-schema`, read-only SQL through `aitools` query, `genie ask`, and CLI `list` or `get` commands other than `api get` and `secrets get-secret`.
-- Ask the user first for known write commands: bundle deploy, run, and validate, job runs, pipeline updates, compute and app starts or creates, API writes, SQL writes, and dbt. The hook asks one time for each kind in each session. The approval names the profile, the target, and each force flag.
-- For each other uncommon command, an approval covers only the exact same command. The hook asks each time for an ambiguous command, a file input (`@file`, `--file`, `-f`), and a runner.
-- Never run a command against Databricks prod (the `PROD` profile, the `hginsights-prod` host, or target `prod`). `databricks-guard.py` denies it. The user runs prod work with `!`.
-- Never delete data or resources: SQL `DROP`, `TRUNCATE`, `DELETE`, and `VACUUM`, and CLI `delete`, `destroy`, `rm`, and `trash` verbs. `databricks-guard.py` denies them. The user runs them with `!`.
+- Do not run a command against Databricks prod (the `PROD` profile, the `hginsights-prod` host, or target `prod`).
+- The user runs a denied command with `!`. Do not look for a way around a deny.
 
 **Databricks identity: use `anurag.desai@hginsights.com`, never `anurag.desai@hginsights.ai`.** The `.ai` address is the Claude account only. It is not a Databricks user. This rule overrides the user email that Claude Code puts in the session context.
 
 ## 10. Sample Before Querying Databricks Tables
 
-**Before running any non-trivial SQL against a Unity Catalog table (aggregations, multi-column `CASE WHEN` rollups, joins, or anything without a `LIMIT`), first confirm the table's real structure and rough size in the same session. Never guess column names from memory or naming conventions.**
-
-Invoke the `sampling-databricks-tables` skill first. Prefer Genie One (`databricks genie ask`) for data questions in general.
+**Before you run non-trivial SQL against a Unity Catalog table (aggregations, joins, `CASE WHEN` rollups, or a query without `LIMIT`), invoke the `sampling-databricks-tables` skill. Do not guess column names.** Prefer Genie One (`databricks genie ask`) for data questions.
 
 ## 11. Reviewer Agents Use sam-review
 
-**Whenever an agent is dispatched to review code (a PR, a local diff, or a branch), instruct it to follow the `sam-review` skill's workflow, not an ad-hoc review or the generic `code-review` skill.** Applies whether or not a PR URL is present. When there is no PR URL, the dispatched agent adapts `sam-review`'s checklist (data pipelines, infra, ML, backend/API coverage) to the local diff instead of a PR page. State this instruction explicitly in the dispatch prompt, since a fresh agent has no memory of this rule. Do not give the agent a different output format, for example "Output: a severity-ranked list". Tell it to return the `sam-review` Output Format with its tables.
+**When you dispatch an agent to review code (a PR, a local diff, or a branch), tell it in the prompt to follow the `sam-review` skill and return the `sam-review` Output Format tables.** A fresh agent does not know this rule. Do not tell it to use the generic `code-review` skill or a different output format. With no PR URL, the agent applies the `sam-review` checklist to the local diff.
 
 ## 12. Conventional Commits
 
-**Every git commit message and every branch name MUST follow Conventional Commits style, with no exceptions. Never put a skill name in either.**
+**Use Conventional Commits for each commit message subject and each branch name. Do not put a skill name in either. `git-convention-guard.py` enforces this.**
 
-- Commit message subject: `<type>: <description>`, e.g. `fix: correct null check in foo()`.
-- Branch name: `<type>/<description>`, e.g. `fix/null-check-in-foo`, kebab-case description.
-- `<type>` is one of `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `perf`, `ci`, `build`. Pick it from the actual nature of the change (new capability → `feat`, bug fix → `fix`, cleanup/deps/tooling → `chore`, docs-only → `docs`, no-behavior-change restructuring → `refactor`, test-only → `test`).
-- `git-convention-guard.py` enforces this.
+- Commit subject: `<type>: <description>`, for example `fix: correct null check in foo()`.
+- Branch name: `<type>/<kebab-case-description>`, for example `fix/null-check-in-foo`.
+- `<type>` is one of `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `perf`, `ci`, `build`. Pick it from the nature of the change.
 
 ## 13. Commit/PR Content: No Attribution, No Internal Artifacts
 
-**A git commit message and a PR description must state only what the change does, not how it was produced. Applies to both surfaces equally, across every repo.**
+**A commit message or PR description states what the change does, why, and how it was verified. `git-convention-guard.py` blocks AI attribution, rule 6 spec and plan paths, and task bookkeeping ("Task 3", "fix round 1", "per the plan").**
 
-- Banned: AI-attribution lines or footers, rule 6 spec/plan paths, and task/round bookkeeping ("Task 3", "fix round 1", "per the plan").
-- `git-convention-guard.py` enforces this.
-- Before opening a PR, spot-check `git log <base>..<branch>` for any commit that does not obey rules 12 and 13. The hook does not check commits that existed before it.
-- A commit/PR body should read like a summary + test plan (what changed, why, how it was verified), not a narration of the session that produced it.
+- Before you open a PR, check `git log <base>..<branch>` for commits that do not obey rules 12 and 13. The hook does not check older commits.
 
-## 14. Standing Reply Shaping: ad-concise
+## 14. Local Repo Notes in `.docs/`
 
-The `ad-concise` output style (set in settings.json) shapes conversational replies.
+**To create or change `<repo>/.docs/` or `CLAUDE.local.md`, invoke the `repo-docs` skill first. Before you work in a repo, read `.docs/README.md` if it exists.**
 
-## 15. Local Repo Notes in `.docs/`
-
-**To create, update, or add to `<repo>/.docs/` or `CLAUDE.local.md`, invoke the `repo-docs` skill first (`init`, `update`, `capture`, or `audit`). `~/.gitignore_global` ignores `.docs/` and `CLAUDE.local.md`, so these notes stay local.**
-
-- Before you work in a repo, read `.docs/README.md` if it exists.
-- Write the details that the code and the repo's own docs do not show: special cases, unusual data behavior, failure modes, dependencies between steps, and the reasons for decisions.
-- When you find a durable fact during other work, run `/repo-docs capture`. The `docs-capture-nudge.py` Stop hook asks for this one time in each session.
+- When you find a durable, non-obvious fact during other work, run `/repo-docs capture`.
 - Do not write these notes to `docs/`. Twelve repos track `docs/` for team documentation.
 - Do not put `.docs/` paths or content in a commit message or PR body.
 - Rule 8 applies to these files.
 
-## 16. Shell Working Directory
+## 15. Shell Working Directory
 
 **In Bash, do not `cd` into a subfolder. Do not start a command with `cd` to the current folder.** In the main session, a `cd` stays in effect for the next command. Each later command then needs a `cd` back to the repo root.
 
@@ -179,11 +165,6 @@ The `ad-concise` output style (set in settings.json) shapes conversational repli
 - If a tool must run in a subfolder, use its directory flag, for example `make -C sub` or `uv --directory sub`. If it has no flag, use a subshell: `(cd sub && make)`.
 - If the shell is not at the repo root, run `cd <repo root>` as a separate command. Then do not add `cd` to the next commands.
 
-## 17. Bash Command Tiers
+## 16. Bash Command Tiers
 
-**`bash-guard.py` denies risky Bash commands and allows read-only lines. Auto mode decides all other commands.**
-
-- Denied: `rm -r` or `rm -f` outside a temp folder, `find -delete`, `sudo`, `doas`, `diskutil` writes, `dd of=`, `mkfs`, and recursive `chmod`, `chown`, or `chgrp`. Also denied: a line that hides a command name with shell syntax.
-- Allowed with no prompt: a line where each command only reads.
-- Other commands go to auto mode.
-- The user runs a denied command with `!`. Do not look for a way around a deny.
+**`bash-guard.py` denies risky Bash commands and allows read-only lines. Auto mode decides all other commands.** The user runs a denied command with `!`. Do not look for a way around a deny.

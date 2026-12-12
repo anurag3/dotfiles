@@ -7,6 +7,7 @@
     "commit": "",
     "pr": ""
   },
+  "includeGitInstructions": false,
   "permissions": {
     "allow": [
       "Bash(tree *)",
@@ -384,10 +385,9 @@
   "extraKnownMarketplaces": {},
   "outputStyle": "ad-concise",
   "spinnerTipsEnabled": true,
-  "effortLevel": "high",
+  "effortLevel": "medium",
   "modelSettings": {
     "claude-opus-5-5": {
-      "effortLevel": "high",
       "autoCompactWindow": "auto"
     }
   },

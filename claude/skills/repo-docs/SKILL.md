@@ -5,7 +5,7 @@ description: >
   notes or `CLAUDE.local.md`, for example "generate docs for this repo", "update .docs",
   "docs are stale", or /repo-docs init, update, capture, or audit. Also use when the
   docs-capture-nudge Stop hook asks for `/repo-docs capture`, or when a session finds a
-  durable, non-obvious fact about a repo that belongs in local notes (CLAUDE.md rule 15).
+  durable, non-obvious fact about a repo that belongs in local notes (CLAUDE.md rule 14).
 ---
 
 # repo-docs
@@ -58,7 +58,7 @@ Every run obeys these rules.
 4. **One home for each fact type.** Bugs go only in `known-issues.md`. Gotchas go only in `gotchas.md`. Other files link to them.
 5. **Ask before destructive changes.** Before you move, merge, rename, or delete an existing `.docs/` file, show the full list of changes to the user. Wait for approval.
 6. **No person names in file names.** Questions for a person go in `open-questions.md`, with the person's name in the line.
-7. **Local only.** Do not edit tracked repo files. Do not commit `.docs/` content or paths. Do not run commands against live systems (Databricks, dbt against a warehouse, Airflow, network calls) without the user's approval (CLAUDE.md rules 9, 13, 15).
+7. **Local only.** Do not edit tracked repo files. Do not commit `.docs/` content or paths. Do not run commands against live systems (Databricks, dbt against a warehouse, Airflow, network calls) without the user's approval (CLAUDE.md rules 9, 13, 14).
 8. **CLAUDE.local.md.** Update it in each `init`, `update`, and `audit` run. Change only the text between `<!-- repo-docs:begin -->` and `<!-- repo-docs:end -->`. `references/claude-local.md` gives the template and budget.
 9. **Time-bound text.** Write each time-bound statement (open PR, rollout status, row count) with `as of YYYY-MM-DD`. `status` finds old ones only with this date format.
 
