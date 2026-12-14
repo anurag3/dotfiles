@@ -267,23 +267,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/anurag.desai/.claude/hooks/databricks-guard.py",
-            "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "/Users/anurag.desai/.claude/hooks/git-convention-guard.py",
-            "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "/Users/anurag.desai/.claude/hooks/git-safety-guard.py",
-            "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "/Users/anurag.desai/.claude/hooks/bash-guard.py",
-            "timeout": 10
+            "command": "/Users/anurag.desai/.claude/hooks/bash-guards.py",
+            "timeout": 15
           }
         ]
       },
@@ -304,13 +289,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/anurag.desai/.claude/hooks/git-safety-guard.py --record",
-            "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "/Users/anurag.desai/.claude/hooks/databricks-guard.py --record",
-            "timeout": 10
+            "command": "/Users/anurag.desai/.claude/hooks/bash-guards.py --record",
+            "timeout": 15
           }
         ]
       },
