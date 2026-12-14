@@ -71,9 +71,9 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 ## 5. Plan Execution Approach
 
-**Execute multi-task plans in parallel waves of `implementer` subagents. Do not use `superpowers:subagent-driven-development` or `superpowers:executing-plans`. Skip the "Execution Handoff" choice prompt in `superpowers:writing-plans` and proceed.**
+**Execute multi-task plans in parallel waves of `implementer` subagents.**
 
-Plan format (add to every plan that `superpowers:writing-plans` or plan mode writes):
+Plan format (add to every plan that plan mode or a planning skill writes):
 
 - Each task has a `Files:` list of every file that the task creates or changes.
 - Each task has a `Depends on:` line with task numbers, or `none`.
@@ -85,16 +85,14 @@ For a single task with no plan:
 - Make the change inline when it changes 2 files or fewer and needs no design decision.
 - Otherwise, dispatch one `implementer`. Set its `model` from the "Model selection" table in `~/.claude/skills/executing-plans-in-waves/SKILL.md`. If its tests fail or its review has findings, follow "Model escalation" in the same file.
 
-`plan-file-location-guard.py` replaces the superpowers subagent-driven-development header in plan files.
-
 ## 6. Spec & Plan File Location
 
-**Write every spec, design doc, RFC, and plan to these paths, with no exceptions. This overrides any skill default, such as superpowers' `docs/superpowers/specs/...`.**
+**Write every spec, design doc, RFC, and plan to these paths, with no exceptions. This overrides any skill default.**
 
 - Specs: `~/.claude/specs/<repo>/<YYYY-MM-DD>-<description>/<description>_spec.md`
 - Plans: `~/.claude/plans/<repo>/<YYYY-MM-DD>-<description>/<description>_plan.md`
 
-`<repo>` = repo name from `git remote get-url origin` (last path segment, strip `.git`), else `basename "$PWD"`. `<description>` = 2-5 word kebab-case summary (e.g. `add-auth-middleware`). `mkdir -p` the directory before writing. This applies to every trigger: brainstorming's "write design doc" step, the writing-plans skill, plan mode, or a direct request.
+`<repo>` = repo name from `git remote get-url origin` (last path segment, strip `.git`), else `basename "$PWD"`. `<description>` = 2-5 word kebab-case summary (e.g. `add-auth-middleware`). `mkdir -p` the directory before writing. This applies to every trigger: a skill, plan mode, or a direct request.
 
 These paths are for local use only. Never put them in a commit message or PR body (rule 13).
 
@@ -131,7 +129,7 @@ File content combines all three, with this precedence:
 
 ## 11. Reviewer Agents Use sam-review
 
-**When you dispatch an agent to review code (a PR, a local diff, or a branch), tell it in the prompt to follow the `sam-review` skill and return the `sam-review` Output Format tables.** A fresh agent does not know this rule. Do not tell it to use the generic `code-review` skill or a different output format. With no PR URL, the agent applies the `sam-review` checklist to the local diff.
+**To review code (a PR, a local diff, or a branch) in an agent, dispatch the `reviewer` agent. It preloads the `sam-review` skill and returns its Output Format.** Do not use a `general-purpose` agent or the generic `code-review` skill for a review.
 
 ## 12. Conventional Commits
 

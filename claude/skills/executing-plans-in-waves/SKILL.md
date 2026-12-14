@@ -15,7 +15,7 @@ Each plan task has a `Files:` list and a `Depends on:` line (CLAUDE.md rule 5).
 1. Put the tasks into waves. A wave contains tasks whose dependencies are complete and whose `Files:` lists do not overlap.
 2. If two ready tasks share a file, put them in different waves.
 3. Dispatch all `implementer` agents of a wave in one message, so that they run in parallel. Give each agent its task text, its `Files:` list, and the interfaces from earlier tasks. Set the `model` of each agent from [Model selection](#model-selection).
-4. After the wave, run the full test suite. Review the wave diff with a reviewer agent that follows `sam-review` (CLAUDE.md rule 11).
+4. After the wave, run the full test suite. Review the wave diff with the `reviewer` agent (CLAUDE.md rule 11).
 5. For each finding, resume the implementer that owns the file (`SendMessage`). If findings remain after a fix round, follow [Model escalation](#model-escalation). Stop after 3 fix rounds for each task and ask the user.
 6. Commit each task separately (CLAUDE.md rule 12). Then append `Task <N>: complete (<sha>)` to a `progress.md` file next to the plan.
 7. After compaction, read `progress.md` and `git log` before you dispatch. Do not dispatch a task again if it is complete.
