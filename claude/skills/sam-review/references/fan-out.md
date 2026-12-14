@@ -7,6 +7,8 @@ Fan out only when a single pass would blur attention across unrelated
 components (rule of thumb: >500 changed lines, or files spanning more than  
 two domains/components from the Domain Routing table in `SKILL.md`).
 
+When the `reviewer` agent returns `FAN_OUT_NEEDED`, it has done step 1. Start at step 2 with its slice list. Do step 3 in the main session.
+
 1. **Split by component, not by line count.** Group changed files into
   coherent slices (e.g. "CI/CD + deploy config", "core resolver logic",  
    "new utils package + its tests"). Each slice should be reviewable on  

@@ -129,7 +129,7 @@ File content combines all three, with this precedence:
 
 ## 11. Reviewer Agents Use sam-review
 
-**To review code (a PR, a local diff, or a branch) in an agent, dispatch the `reviewer` agent. It preloads the `sam-review` skill and returns its Output Format.** Do not use a `general-purpose` agent or the generic `code-review` skill for a review.
+**To review code (a PR, a local diff, or a branch) in an agent, dispatch the `reviewer` agent. It preloads the `sam-review` skill and returns its Output Format.** Do not use a `general-purpose` agent or the generic `code-review` skill for a review. If `reviewer` returns `FAN_OUT_NEEDED`, do steps 2 and 3 of the `sam-review` fan-out protocol (`~/.claude/skills/sam-review/references/fan-out.md`) in the main session with its slices.
 
 ## 12. Conventional Commits
 
