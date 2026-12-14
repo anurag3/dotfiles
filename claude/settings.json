@@ -352,6 +352,27 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "^(startup|resume|clear|compact|fork)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/anurag.desai/.claude/hooks/hc-claude-resume.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/anurag.desai/.claude/hooks/hc-claude-resume.py",
+            "timeout": 10
+          }
+        ]
       }
     ]
   },

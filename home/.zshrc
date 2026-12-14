@@ -232,5 +232,33 @@ autoload -Uz compinit && compinit
 # compinit
 # End of Docker CLI completions
 
+# Restore the Claude session that a reboot killed in this hc terminal.
+# Runs once from precmd, because p10k instant prompt has no TTY while .zshrc loads.
+_hc_claude_resume() {
+  add-zsh-hook -d precmd _hc_claude_resume
+  local f=${HC_CLAUDE_RESUME_DIR:-$HOME/.local/state/hc-claude-resume}/$HC_TERMINAL_ID out id dir tmp pid
+  local -a mtime
+  [[ -f $f ]] || return
+  zmodload zsh/datetime && zmodload -F zsh/stat b:zstat || return
+  tmp=$(mktemp) || return
+  hc server status --json >$tmp 2>/dev/null &!
+  pid=$!
+  repeat 20 do kill -0 $pid 2>/dev/null || break; sleep 0.1; done
+  if kill -0 $pid 2>/dev/null; then kill $pid; rm -f $tmp; return; fi
+  out=$(<$tmp); rm -f $tmp
+  [[ $out =~ '"uptime_ms":([0-9]+)' ]] || return
+  zstat -A mtime +mtime $f
+  (( mtime[1] < EPOCHSECONDS - match[1] / 1000 )) || return
+  { read -r id; read -r dir } < $f
+  rm -f $f
+  [[ $id =~ '^[0-9A-Fa-f-]+$' ]] || return
+  [[ -d $dir ]] && cd $dir
+  claude --resume "$id"
+}
+if [[ -o interactive && -n $HC_TERMINAL_ID && -z $CLAUDECODE ]]; then
+  autoload -Uz add-zsh-hook
+  add-zsh-hook precmd _hc_claude_resume
+fi
+
 #THIS MUST BE AT THE END OF THE FILE FOR SDKMAN TO WORK!!!
 [[ -s "/Users/anurag.desai/.sdkman/bin/sdkman-init.sh" ]] && source "/Users/anurag.desai/.sdkman/bin/sdkman-init.sh"
