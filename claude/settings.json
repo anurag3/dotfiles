@@ -12,7 +12,15 @@
     "allow": [
       "Bash(tree *)",
       "Bash(git *)",
-      "Bash(gh *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr diff *)",
+      "Bash(gh pr checks *)",
+      "Bash(gh pr list *)",
+      "Bash(gh pr status *)",
+      "Bash(gh run view *)",
+      "Bash(gh run list *)",
+      "Bash(gh repo view *)",
+      "Bash(gh auth status)",
       "Bash(sbt *)",
       "Bash(mkdir -p ~/.claude/plans/**)",
       "Bash(mkdir -p /Users/anurag.desai/.claude/plans/**)",
@@ -380,7 +388,8 @@
     "skill-creator@claude-plugins-official": false,
     "commit-commands@claude-plugins-official": false,
     "superpowers@claude-plugins-official": false,
-    "databricks@claude-plugins-official": true
+    "databricks@claude-plugins-official": true,
+    "mktg-skills@synced": false
   },
   "extraKnownMarketplaces": {},
   "outputStyle": "ad-concise",

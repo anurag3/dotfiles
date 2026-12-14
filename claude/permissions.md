@@ -12,7 +12,15 @@ Claude runs these commands without a prompt.
 |---|---|
 | `Bash(tree *)` | Print a directory tree |
 | `Bash(git *)` | Run a `git` subcommand |
-| `Bash(gh *)` | Run a GitHub CLI (`gh`) subcommand |
+| `Bash(gh pr view *)` | View a pull request |
+| `Bash(gh pr diff *)` | Show the diff of a pull request |
+| `Bash(gh pr checks *)` | Show the CI check status of a pull request |
+| `Bash(gh pr list *)` | List pull requests |
+| `Bash(gh pr status *)` | Show the pull requests that relate to the current branch |
+| `Bash(gh run view *)` | View a workflow run |
+| `Bash(gh run list *)` | List workflow runs |
+| `Bash(gh repo view *)` | View a repository |
+| `Bash(gh auth status)` | Show GitHub login status, without the token |
 | `Bash(sbt *)` | Run an `sbt` (Scala build tool) subcommand |
 | `Bash(mkdir -p ~/.claude/plans/**)` | Make plan directories through the `~` path |
 | `Bash(mkdir -p /Users/anurag.desai/.claude/plans/**)` | Make plan directories through the absolute path |
@@ -22,9 +30,11 @@ Claude runs these commands without a prompt.
 | `Edit(~/.claude/specs/**)` | Write and edit files in the specs directory |
 | `Bash(defaults read *)` | Read macOS preferences with `defaults read` |
 
+Other gh commands, for example gh api and gh pr edit, have no allow rule. Auto mode decides them.
+
 ## `ask`
 
-Claude asks for approval before it runs these commands. An `ask` rule has priority over the `Bash(git *)` and `Bash(gh *)` allow rules.
+Claude asks for approval before it runs these commands. An ask rule has priority over the allow rules.
 
 | Rule | Why it asks |
 |---|---|
