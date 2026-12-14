@@ -142,8 +142,8 @@ and Verdict line follows these rules:
 - No preamble ("Great PR!") and no closing pleasantries ("let me know if...",  
   "hope this helps").
 - Prefer a table over a bulleted list wherever the items are comparable in  
-  shape. It scans faster than prose. Cap any list/table at 5 rows; beyond  
-  that, keep the 5 most significant and drop the rest.
+  shape. It scans faster than prose. Cap the ✅ What's Done Well table at 5 rows.  
+  Never drop a finding from the Pain Points, Security Issues, or Architectural Issues tables.
 
 ---
 
