@@ -91,6 +91,86 @@ class Sweep(Base):
         self.flat(3600)
         self.assertEqual(self.run_hook("plan-flat-file-sweep.py", {"permission_mode": "plan"}).stdout, "")
 
+    def flat_named(self, name, content):
+        path = os.path.join(self.plans, name)
+        Path(path).write_text(content)
+        old = time.time() - 3600
+        os.utime(path, (old, old))
+        return path
+
+    def nested(self, content):
+        d = os.path.join(self.plans, "repo", "2026-12-13-desc")
+        os.makedirs(d, exist_ok=True)
+        Path(d, "desc_plan.md").write_text(content)
+
+    def test_sweep_deletes_exact_duplicate(self):
+        flat = self.flat_named("dup.md", "same")
+        self.nested("same")
+        res = self.run_hook("plan-flat-file-sweep.py", {})
+        self.assertEqual(json.loads(res.stdout), {"systemMessage": "Deleted duplicate flat plan: dup.md"})
+        self.assertFalse(os.path.exists(flat))
+
+    def test_sweep_keeps_non_duplicate(self):
+        flat = self.flat_named("uniq.md", "one")
+        self.nested("other")
+        res = self.run_hook("plan-flat-file-sweep.py", {})
+        self.assertTrue(os.path.exists(flat))
+        self.assertIn("uniq.md", json.loads(res.stdout)["reason"])
+
+    def test_sweep_deletes_duplicate_and_names_only_unique(self):
+        dup = self.flat_named("dup.md", "same")
+        self.flat_named("uniq.md", "one")
+        self.nested("same")
+        res = self.run_hook("plan-flat-file-sweep.py", {})
+        reason = json.loads(res.stdout)["reason"]
+        self.assertFalse(os.path.exists(dup))
+        self.assertIn("uniq.md", reason)
+        self.assertIn("Deleted duplicate flat plan: dup.md", reason)
+        self.assertEqual(reason.count("dup.md"), 1)
+
+    def test_sweep_ignores_nested_symlink_to_flat(self):
+        flat = self.flat_named("uniq.md", "one")
+        d = os.path.join(self.plans, "repo", "2026-12-13-desc")
+        os.makedirs(d)
+        os.symlink(flat, os.path.join(d, "desc_plan.md"))
+        res = self.run_hook("plan-flat-file-sweep.py", {})
+        self.assertTrue(os.path.exists(flat))
+        self.assertEqual(json.loads(res.stdout)["decision"], "block")
+
+    def test_sweep_survives_broken_nested_symlink(self):
+        flat = self.flat_named("dup.md", "same")
+        d = os.path.join(self.plans, "repo", "2026-12-13-broken")
+        os.makedirs(d)
+        os.symlink(os.path.join(self.home, "missing"), os.path.join(d, "x_plan.md"))
+        self.nested("same")
+        res = self.run_hook("plan-flat-file-sweep.py", {})
+        self.assertFalse(os.path.exists(flat))
+        self.assertIn("systemMessage", json.loads(res.stdout))
+
+    def test_sweep_keeps_flat_symlink(self):
+        target = os.path.join(self.home, "real.md")
+        Path(target).write_text("same")
+        link = os.path.join(self.plans, "link.md")
+        os.symlink(target, link)
+        old = time.time() - 3600
+        os.utime(target, (old, old))
+        self.nested("same")
+        res = self.run_hook("plan-flat-file-sweep.py", {})
+        self.assertTrue(os.path.islink(link))
+        self.assertIn("link.md", json.loads(res.stdout)["reason"])
+
+    @unittest.skipIf(os.geteuid() == 0, "root ignores directory permissions")
+    def test_sweep_keeps_file_when_remove_fails(self):
+        flat = self.flat_named("dup.md", "same")
+        self.nested("same")
+        os.chmod(self.plans, 0o500)
+        try:
+            res = self.run_hook("plan-flat-file-sweep.py", {})
+        finally:
+            os.chmod(self.plans, 0o700)
+        self.assertTrue(os.path.exists(flat))
+        self.assertIn("dup.md", json.loads(res.stdout)["reason"])
+
     def test_bad_json_sweep(self):
         res = self.run_hook("plan-flat-file-sweep.py", "not json")
         self.assertEqual((res.returncode, res.stdout, res.stderr), (0, "", ""))

@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Stop hook: finds flat plan files (~/.claude/plans/<slug>.md) and blocks the stop
 so Claude moves each one to the nested path from CLAUDE.md rule 6.
+The hook deletes a flat file itself when a nested plan has identical content.
 Plan mode writes the flat files, and plan-file-location-guard.py allows them.
 """
+import filecmp
 import glob
 import json
 import os
@@ -22,15 +24,30 @@ def main():
         # Plan mode writes the flat file during the session, so a recent file can be the live plan.
         flat = sorted(p for p in glob.glob(os.path.join(plans, "*.md"))
                       if time.time() - os.path.getmtime(p) > 1800)
+        nested = [n for n in glob.glob(os.path.join(plans, "*", "*", "*_plan.md"))
+                  if os.path.isfile(n) and not os.path.islink(n)]
+        remaining, deleted = [], []
+        for p in flat:
+            try:
+                if not os.path.islink(p) and any(filecmp.cmp(p, n, shallow=False) for n in nested):
+                    os.remove(p)
+                    deleted.append(os.path.basename(p))
+                    continue
+            except OSError:
+                pass
+            remaining.append(p)
+        flat = remaining
+        note = f"Deleted duplicate flat plan: {', '.join(deleted)}" if deleted else ""
         if not flat:
+            if note:
+                print(json.dumps({"systemMessage": note}))
             return
 
         names = ", ".join(os.path.basename(p) for p in flat)
-        reason = (
+        reason = (note + ". " if note else "") + (
             f"Flat plan files found in ~/.claude/plans/: {names}. "
             "For each file: 1. Find its repo and a 2-5 word kebab-case description from its content. "
-            "2. If a nested plan with identical content exists (cmp), delete the flat file. "
-            "3. Otherwise mkdir -p ~/.claude/plans/<repo>/<YYYY-MM-DD>-<description>/ and mv the file to "
+            "2. mkdir -p ~/.claude/plans/<repo>/<YYYY-MM-DD>-<description>/ and mv the file to "
             "<description>_plan.md there. Use the file's modification date for the date."
         )
         print(json.dumps({"decision": "block", "reason": reason}))
