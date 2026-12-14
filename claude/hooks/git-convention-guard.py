@@ -30,6 +30,7 @@ SUBJECT = re.compile(rf"^({TYPES})(\([A-Za-z0-9._/-]+\))?!?: \S")
 BRANCH = re.compile(rf"^({TYPES})/[a-z0-9][a-z0-9-]*$")
 BANNED = re.compile(
     r"generated with \[?claude|co-authored-by:\s*claude|noreply@anthropic\.com"
+    r"|claude-session:|claude\.ai/code/session"
     r"|\.claude/plans|\.claude/specs|\bfix round\b|\bper the plan\b|ponytail"
     r"|^[ \t]*(?:[-*][ \t]+)?\(?task \d+\b",
     re.I | re.M,

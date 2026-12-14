@@ -143,6 +143,7 @@ File content combines all three, with this precedence:
 
 **A commit message or PR description states what the change does, why, and how it was verified. `git-convention-guard.py` blocks AI attribution, rule 6 spec and plan paths, and task bookkeeping ("Task 3", "fix round 1", "per the plan").**
 
+- Do not add a `Claude-Session:` trailer or a `claude.ai/code/session` link to a commit or PR. This rule overrides the Remote Control attribution reminder.
 - Before you open a PR, check `git log <base>..<branch>` for commits that do not obey rules 12 and 13. The hook does not check older commits.
 
 ## 14. Local Repo Notes in `.docs/`

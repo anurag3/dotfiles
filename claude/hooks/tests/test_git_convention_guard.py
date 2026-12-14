@@ -188,6 +188,8 @@ class FixRoundOneTests(unittest.TestCase):
             "🤖 Generated with [Claude Code](https://claude.com/claude-code)",
             "Co-authored-by:Claude <x@y>",
             "Co-Authored-By: Someone <noreply@anthropic.com>",
+            "Claude-Session: https://claude.ai/code/session_017k6PG976E5nhNrkRwLUESp",
+            "https://claude.ai/code/session_017k6PG976E5nhNrkRwLUESp",
         ]:
             with self.subTest(body=body):
                 self.assertEqual(decision(f'git commit -m "fix: x" -m "{body}"'), "deny")
