@@ -34,7 +34,8 @@ fi
 # The JSON shape is {"profiles":[{"name","host","valid"}]} (cmd/auth/profiles.go).
 # "profiles" is null when no profile exists. "host" is absent when it is empty.
 # Collect the invalid profiles as "name|host".
-invalid=$(printf '%s' "$output" | jq -r '.profiles[]? | select(.valid == false) | "\(.name)|\(.host // "")"' 2>/dev/null) || exit 0
+# Skip PROD: only the user runs prod work, with !.
+invalid=$(printf '%s' "$output" | jq -r '.profiles[]? | select(.valid == false and .name != "PROD") | "\(.name)|\(.host // "")"' 2>/dev/null) || exit 0
 [ -z "$invalid" ] && exit 0
 
 banner=$(printf '%s\n' "$invalid" | while IFS='|' read -r name host; do
