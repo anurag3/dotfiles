@@ -60,7 +60,11 @@ import readonly  # noqa: E402
 
 TEMP_ROOTS = {os.path.realpath(p) for p in ("/private/tmp", "/private/var/folders", tempfile.gettempdir())}
 FIND_EXEC_FLAGS = {"-exec", "-execdir", "-ok", "-okdir"}
-TRIGGER = re.compile(r"\b(rm|sudo|doas|diskutil|dd|mkfs|newfs|chmod|chown|chgrp)\b|-delete\b", re.I)
+# A trigger word between two `/` is a folder in a path, not a command.
+# Known gap: `$(basename /bin/rm/)` has the same shape and is not caught, like `r""m`.
+TRIGGER = re.compile(
+    r"(?<!/)\b(rm|sudo|doas|diskutil|dd|mkfs|newfs|chmod|chown|chgrp)\b"
+    r"|\b(rm|sudo|doas|diskutil|dd|mkfs|newfs|chmod|chown|chgrp)\b(?!/)|-delete\b", re.I)
 VARIABLE = re.compile(r"\$(\w+)|\$\{(\w+)\}")
 GLOB = re.compile(r"[*?\[]")
 # Commands that can set a variable without a `NAME=value` word.
